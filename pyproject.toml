@@ -27,6 +27,9 @@ dependencies = [
     "opentelemetry-exporter-otlp-proto-grpc>=1.44,<2",
 ]
 
+[project.optional-dependencies]
+evaluation = ["deepeval==4.3.7"]
+
 [dependency-groups]
 dev = [
     "pytest>=8.0",

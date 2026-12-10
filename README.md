@@ -296,6 +296,18 @@ Bedrock credentials), including Precision@3 and Precision@5:
 python -m scripts.evaluate_retrieval --summary-only
 ```
 
+To use DeepEval for deterministic source-level precision instead:
+
+```powershell
+python -m pip install -e ".[evaluation]"
+python -m scripts.evaluate_retrieval --framework deepeval --summary-only
+```
+
+DeepEval is an optional local evaluation backend, using the same 50 queries
+and macro precision thresholds (60% at 3, 45% at 5). No LLM judge or DeepEval
+account is needed; existing Bedrock embedding calls may still incur charges.
+Other metrics retain their native implementation.
+
 ## Benchmark provenance
 
 The benchmark contains controlled synthetic scenarios. Several scenarios are synthetic reconstructions of facts described in public GitHub availability reports; the repository explicitly labels their provenance and does not include private GitHub telemetry.

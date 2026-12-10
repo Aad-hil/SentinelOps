@@ -31,6 +31,8 @@ def summarize(
     duplicate_counts: list[int],
     *,
     label: str,
+    framework: str = "native",
+    queries: list[str] | None = None,
 ) -> None:
     recalls = [
         recall_at_k(sources, relevant, 5)
@@ -39,9 +41,27 @@ def summarize(
     mrr = mean_reciprocal_rank(ranked_sources, relevant_sets)
     regressions = sum(recall < 1.0 for recall in recalls)
 
+    if framework == "deepeval":
+        from evaluation.deepeval_retrieval import evaluate_precision
+
+        if queries is None:
+            raise ValueError("DeepEval requires the original evaluation queries.")
+        precisions = evaluate_precision(
+            queries, ranked_sources, relevant_sets, tuple(PRECISION_THRESHOLDS)
+        )
+    elif framework == "native":
+        precisions = {
+            k: mean_precision_at_k(ranked_sources, relevant_sets, k)
+            for k in PRECISION_THRESHOLDS
+        }
+    else:
+        raise ValueError(f"Unknown precision framework: {framework}")
+
     print(f"=== {label} Summary ===")
+    if framework == "deepeval":
+        print("Precision evaluator: DeepEval (local, deterministic)")
     for k, target in PRECISION_THRESHOLDS.items():
-        precision = mean_precision_at_k(ranked_sources, relevant_sets, k)
+        precision = precisions[k]
         status = "PASS" if precision >= target else "FAIL"
         print(
             f"Precision@{k}:        {precision:.3f} "
@@ -68,13 +88,33 @@ def main() -> None:
         action="store_true",
         help="Skip per-query detail; print aggregate results only.",
     )
+    parser.add_argument(
+        "--framework",
+        choices=("native", "deepeval"),
+        default="native",
+        help="Precision scoring backend (default: native).",
+    )
     args = parser.parse_args()
 
+    if args.framework == "deepeval":
+        try:
+            from evaluation.deepeval_retrieval import evaluate_precision  # noqa: F401
+        except ModuleNotFoundError as exc:
+            parser.error(
+                f"DeepEval unavailable ({exc}). Install with "
+                'python -m pip install -e ".[evaluation]"'
+            )
+
     # Defer model/database imports so metric and reporting tests run offline.
-    from rag.reranking import LocalCrossEncoderReranker, diversify_results, rerank_results
+    from rag.reranking import (
+        LocalCrossEncoderReranker,
+        diversify_results,
+        rerank_results,
+    )
     from rag.retrieval import KnowledgeRetriever
 
     cases = json.loads(CASES_PATH.read_text(encoding="utf-8"))
+    queries = [case["query"] for case in cases]
     retriever = KnowledgeRetriever()
     reranker = LocalCrossEncoderReranker()
     candidate_k = 10
@@ -164,6 +204,8 @@ def main() -> None:
         baseline_unique,
         baseline_duplicates,
         label="Baseline",
+        framework=args.framework,
+        queries=queries,
     )
     print()
     summarize(
@@ -172,6 +214,8 @@ def main() -> None:
         reranked_unique,
         reranked_duplicates,
         label="Reranked",
+        framework=args.framework,
+        queries=queries,
     )
     print()
     summarize(
@@ -180,6 +224,8 @@ def main() -> None:
         diversified_unique,
         diversified_duplicates,
         label="Reranked + diversified",
+        framework=args.framework,
+        queries=queries,
     )
 
 

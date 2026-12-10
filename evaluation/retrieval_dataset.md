@@ -78,6 +78,28 @@ incur embedding charges; the precision unit tests do not:
 python -m unittest discover -s tests/evaluation -p test_retrieval_precision.py -v
 ```
 
+## DeepEval precision backend
+
+```powershell
+python -m pip install -e ".[evaluation]"
+python -m scripts.evaluate_retrieval --framework deepeval --summary-only
+python -m unittest discover -s tests/evaluation -p test_deepeval_retrieval.py -v
+```
+
+The adapter constructs a DeepEval `LLMTestCase` from each query, ordered
+retrieved source IDs and golden source IDs, then scores it with a custom
+`BaseMetric` for each cutoff. It counts each distinct relevant source once
+within the original top-k ranks and preserves the fixed denominator k.
+The per-query metric is descriptive; PASS/FAIL is calculated on the full
+dataset average, using the same targets as the native evaluator.
+
+This is not DeepEval's LLM-judged Contextual Precision metric (which measures
+ranking quality using semantic relevance). No judge model, hosted evaluation,
+or additional retrieval calls are introduced. Telemetry is opted out.
+Recall, MRR, diversity and the retrieval pipeline remain unchanged.
+The offline integration tests use synthetic rankings and the dataset's
+theoretical ceiling, not measured retrieval performance.
+
 ## Validate the dataset offline
 
 ```powershell

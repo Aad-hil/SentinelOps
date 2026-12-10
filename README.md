@@ -283,6 +283,12 @@ python -m unittest discover -s tests/evaluation -p test_ingestion_eval.py -v
 This is an ingestion coverage check, not a measurement of parsing accuracy
 or downstream retrieval quality.
 
+### RAG retrieval golden dataset
+
+The retrieval benchmark contains 50 answerable queries mapped to all 14
+knowledge documents. See [the dataset documentation](evaluation/retrieval_dataset.md)
+for annotation rules, coverage, precision ceilings, and offline validation.
+
 ## Benchmark provenance
 
 The benchmark contains controlled synthetic scenarios. Several scenarios are synthetic reconstructions of facts described in public GitHub availability reports; the repository explicitly labels their provenance and does not include private GitHub telemetry.

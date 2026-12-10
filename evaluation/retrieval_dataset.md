@@ -1,0 +1,64 @@
+# Retrieval golden dataset (v2)
+
+[retrieval_cases.json](retrieval_cases.json) is a source-level relevance
+benchmark for the current SentinelOps Markdown knowledge corpus.
+
+- 50 answerable queries: 26 original question IDs (17 label sets revised)
+  and 24 new questions with the `gold-` prefix.
+- 14 knowledge documents represented; 131 positive query/source judgments.
+- Cases range from focused single-document questions to multi-source incident
+  investigation scenarios, including connection-pool exhaustion, topology,
+  deployment validation, rollback, cache, network, and traffic diagnostics.
+
+## Annotation policy
+
+1. A source is relevant if its actual content directly answers the question
+   or provides substantive evidence for a specific part of the question.
+2. A shared keyword or generic topical similarity is not sufficient.
+3. Label source paths relative to `knowledge/`, not individual chunk IDs.
+   Multiple chunks from the same relevant source count as one distinct
+   relevant source when measuring source-level precision or recall.
+4. Include every source judged relevant by that rubric, even if more than
+   five apply. Do not add labels merely to increase a metric's ceiling.
+5. These are curated reference labels based on the current corpus, not
+   model predictions or an independently human-validated test set. Review
+   disputed relevance judgments against the text before using results as
+   a release gate.
+
+The existing retrieval evaluator can read this dataset without changes.
+Unanswerable/adversarial examples are intentionally excluded: the current
+recall metric requires nonempty relevance sets. They belong in a separate
+evaluation of rejection/abstention behavior.
+
+## Interpreting Precision@5
+
+For the distinct-source convention, per-query Precision@5 is the number
+of distinct relevant sources found in the first five ranked results,
+divided by five. Repeated or missing results do not earn extra credit.
+
+The theoretical macro-mean Precision@5 ceiling for this dataset is:
+
+```text
+mean(min(5, number_of_relevant_sources) / 5) = 0.508 (50.8%)
+```
+
+The proposed 45% threshold is attainable but demanding (about 89% of the
+ceiling); it should be calibrated after a real baseline run. This ceiling
+is not an observed retrieval result. Precision@3 has a theoretical mean
+ceiling of 72.0%. Mean Recall@5 has a ceiling of approximately 98.92%
+because two questions have more than five relevant sources.
+
+The previous 26-query benchmark and revised 50-query benchmark are different
+datasets; do not directly treat a score change as a retrieval improvement.
+The new queries may be reserved for later evaluation before tuning, but the
+existing runner evaluates all 50 and no independent holdout claim is made.
+
+## Validate the dataset offline
+
+```powershell
+python -m unittest discover -s tests/evaluation -p test_retrieval_dataset.py -v
+```
+
+These tests verify structural integrity and corpus coverage, not the
+semantic correctness of every relevance judgment. They do not call AWS
+Bedrock or Qdrant.

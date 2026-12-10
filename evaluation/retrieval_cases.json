@@ -5,7 +5,8 @@
     "relevant_sources": [
       "runbooks/database-high-cpu.md",
       "runbooks/database-query-latency.md",
-      "architecture/database-topology.md"
+      "architecture/database-topology.md",
+      "incidents/inc-002-summary.md"
     ]
   },
   {
@@ -15,7 +16,8 @@
       "deployment/deployment-validation.md",
       "deployment/deployment-process.md",
       "runbooks/database-high-cpu.md",
-      "incidents/inc-002-summary.md"
+      "incidents/inc-002-summary.md",
+      "runbooks/database-query-latency.md"
     ]
   },
   {
@@ -24,7 +26,8 @@
     "relevant_sources": [
       "runbooks/application-error-rate.md",
       "architecture/request-flow.md",
-      "architecture/github-web.md"
+      "architecture/github-web.md",
+      "architecture/database-topology.md"
     ]
   },
   {
@@ -40,7 +43,8 @@
     "query": "How do I determine whether increased traffic is responsible for database load?",
     "relevant_sources": [
       "runbooks/traffic-spike.md",
-      "runbooks/database-high-cpu.md"
+      "runbooks/database-high-cpu.md",
+      "runbooks/database-query-latency.md"
     ]
   },
   {
@@ -55,7 +59,9 @@
     "query": "Which query signals help identify an expensive database query contributing to resource pressure?",
     "relevant_sources": [
       "runbooks/database-query-latency.md",
-      "runbooks/database-high-cpu.md"
+      "runbooks/database-high-cpu.md",
+      "incidents/inc-002-summary.md",
+      "deployment/deployment-validation.md"
     ]
   },
   {
@@ -72,16 +78,18 @@
     "query": "Which database metrics should I inspect first when CPU remains elevated on the primary?",
     "relevant_sources": [
       "runbooks/database-high-cpu.md",
-      "architecture/database-topology.md"
+      "architecture/database-topology.md",
+      "incidents/inc-002-summary.md"
     ]
   },
   {
     "id": "db-cpu-003",
     "query": "What database symptoms can indicate that CPU pressure is affecting production requests?",
     "relevant_sources": [
-      "runbooks/database-high-cpu.md",
-      "runbooks/database-query-latency.md",
-      "architecture/request-flow.md"
+      "architecture/database-topology.md",
+      "architecture/request-flow.md",
+      "incidents/inc-002-summary.md",
+      "runbooks/application-error-rate.md"
     ]
   },
   {
@@ -90,7 +98,8 @@
     "relevant_sources": [
       "runbooks/database-query-latency.md",
       "runbooks/database-high-cpu.md",
-      "architecture/database-topology.md"
+      "architecture/database-topology.md",
+      "incidents/inc-002-summary.md"
     ]
   },
   {
@@ -98,7 +107,9 @@
     "query": "What evidence would connect a slow database query to increased resource utilization?",
     "relevant_sources": [
       "runbooks/database-query-latency.md",
-      "runbooks/database-high-cpu.md"
+      "runbooks/database-high-cpu.md",
+      "incidents/inc-002-summary.md",
+      "deployment/deployment-validation.md"
     ]
   },
   {
@@ -116,7 +127,8 @@
     "relevant_sources": [
       "deployment/deployment-process.md",
       "deployment/deployment-validation.md",
-      "incidents/inc-002-summary.md"
+      "incidents/inc-002-summary.md",
+      "runbooks/database-high-cpu.md"
     ]
   },
   {
@@ -132,8 +144,7 @@
     "id": "rollback-003",
     "query": "What should I verify after rolling back a problematic deployment?",
     "relevant_sources": [
-      "runbooks/deployment-rollback.md",
-      "deployment/deployment-validation.md"
+      "runbooks/deployment-rollback.md"
     ]
   },
   {
@@ -150,8 +161,7 @@
     "query": "How can increased request volume cause downstream database pressure?",
     "relevant_sources": [
       "runbooks/traffic-spike.md",
-      "architecture/request-flow.md",
-      "runbooks/database-high-cpu.md"
+      "architecture/database-topology.md"
     ]
   },
   {
@@ -159,17 +169,14 @@
     "query": "What application and database symptoms should I inspect during a cache outage?",
     "relevant_sources": [
       "runbooks/cache-failure.md",
-      "runbooks/database-high-cpu.md",
-      "architecture/request-flow.md"
+      "runbooks/application-error-rate.md"
     ]
   },
   {
     "id": "cache-003",
     "query": "How can loss of caching change the load pattern reaching a database?",
     "relevant_sources": [
-      "runbooks/cache-failure.md",
-      "architecture/request-flow.md",
-      "runbooks/database-high-cpu.md"
+      "runbooks/cache-failure.md"
     ]
   },
   {
@@ -177,7 +184,8 @@
     "query": "What telemetry can help identify network latency between application and downstream services?",
     "relevant_sources": [
       "runbooks/network-latency.md",
-      "architecture/request-flow.md"
+      "architecture/request-flow.md",
+      "runbooks/application-error-rate.md"
     ]
   },
   {
@@ -195,7 +203,8 @@
     "relevant_sources": [
       "runbooks/application-error-rate.md",
       "architecture/request-flow.md",
-      "architecture/github-web.md"
+      "architecture/github-web.md",
+      "runbooks/network-latency.md"
     ]
   },
   {
@@ -213,7 +222,9 @@
       "incidents/inc-002-summary.md",
       "deployment/deployment-validation.md",
       "runbooks/database-high-cpu.md",
-      "runbooks/application-error-rate.md"
+      "runbooks/application-error-rate.md",
+      "deployment/deployment-process.md",
+      "runbooks/database-query-latency.md"
     ]
   },
   {
@@ -223,6 +234,200 @@
       "architecture/request-flow.md",
       "architecture/database-topology.md",
       "architecture/github-web.md"
+    ]
+  },
+  {
+    "id": "gold-pool-001",
+    "query": "Which measurements indicate a database connection pool has reached its configured limit?",
+    "relevant_sources": [
+      "incidents/inc-001-summary.md"
+    ]
+  },
+  {
+    "id": "gold-pool-002",
+    "query": "Connection acquisition is slowing down and the application is failing requests. Which metrics should I compare with recent configuration changes?",
+    "relevant_sources": [
+      "incidents/inc-001-summary.md"
+    ]
+  },
+  {
+    "id": "gold-pool-003",
+    "query": "Why might increasing the application connection-pool size make the database problem worse?",
+    "relevant_sources": [
+      "incidents/inc-001-summary.md"
+    ]
+  },
+  {
+    "id": "gold-pool-004",
+    "query": "How can I distinguish application connection-pool exhaustion from resource pressure on the database primary?",
+    "relevant_sources": [
+      "incidents/inc-001-summary.md",
+      "architecture/database-topology.md",
+      "runbooks/database-high-cpu.md"
+    ]
+  },
+  {
+    "id": "gold-topology-001",
+    "query": "Which database nodes commonly handle writes and which handle read workloads?",
+    "relevant_sources": [
+      "architecture/database-topology.md"
+    ]
+  },
+  {
+    "id": "gold-topology-002",
+    "query": "Why is a CPU spike confined to the primary database useful for narrowing down a write-path incident?",
+    "relevant_sources": [
+      "architecture/database-topology.md",
+      "runbooks/database-high-cpu.md"
+    ]
+  },
+  {
+    "id": "gold-flow-001",
+    "query": "A web process is healthy, but requests time out. How can database saturation propagate through the request path?",
+    "relevant_sources": [
+      "architecture/database-topology.md",
+      "architecture/request-flow.md",
+      "architecture/github-web.md",
+      "runbooks/application-error-rate.md",
+      "incidents/inc-002-summary.md"
+    ]
+  },
+  {
+    "id": "gold-flow-002",
+    "query": "How do I use distributed traces to find the downstream span contributing most to request duration?",
+    "relevant_sources": [
+      "architecture/request-flow.md",
+      "runbooks/application-error-rate.md"
+    ]
+  },
+  {
+    "id": "gold-deployment-001",
+    "query": "What release metadata must be recorded so an investigator can identify the new and previous versions and rollout timing?",
+    "relevant_sources": [
+      "deployment/deployment-process.md"
+    ]
+  },
+  {
+    "id": "gold-deployment-002",
+    "query": "Which application and database checks should be performed in a representative environment before a production rollout?",
+    "relevant_sources": [
+      "deployment/deployment-validation.md"
+    ]
+  },
+  {
+    "id": "gold-deployment-003",
+    "query": "A new query fingerprint appears after rollout. Which release evidence, query metrics and before-and-after comparisons help establish a regression?",
+    "relevant_sources": [
+      "deployment/deployment-validation.md",
+      "deployment/deployment-process.md",
+      "runbooks/database-high-cpu.md",
+      "runbooks/database-query-latency.md",
+      "incidents/inc-002-summary.md"
+    ]
+  },
+  {
+    "id": "gold-rollback-001",
+    "query": "A release included schema changes. What safety and approval checks are required before attempting a rollback?",
+    "relevant_sources": [
+      "runbooks/deployment-rollback.md"
+    ]
+  },
+  {
+    "id": "gold-rollback-002",
+    "query": "After reverting a release, what conditions must be met before declaring the rollback successful?",
+    "relevant_sources": [
+      "runbooks/deployment-rollback.md"
+    ]
+  },
+  {
+    "id": "gold-cache-001",
+    "query": "Cache hit rate and evictions remain stable during database saturation. What does this say about the cache-failure hypothesis?",
+    "relevant_sources": [
+      "runbooks/cache-failure.md"
+    ]
+  },
+  {
+    "id": "gold-cache-002",
+    "query": "Which cache-specific indicators should change if a cache outage increases backend requests?",
+    "relevant_sources": [
+      "runbooks/cache-failure.md"
+    ]
+  },
+  {
+    "id": "gold-network-001",
+    "query": "Which network transport indicators reveal problems on the path between an application and its dependencies?",
+    "relevant_sources": [
+      "runbooks/network-latency.md"
+    ]
+  },
+  {
+    "id": "gold-network-002",
+    "query": "Packet loss and transport retries remain stable, but query execution time increases. Which workload checks should take priority?",
+    "relevant_sources": [
+      "runbooks/network-latency.md",
+      "runbooks/database-query-latency.md",
+      "runbooks/database-high-cpu.md"
+    ]
+  },
+  {
+    "id": "gold-traffic-001",
+    "query": "Which traffic baselines, endpoint distributions and scaling or rate-limiting signals help verify a request-volume spike?",
+    "relevant_sources": [
+      "runbooks/traffic-spike.md"
+    ]
+  },
+  {
+    "id": "gold-traffic-002",
+    "query": "Traffic has not increased, but one database query suddenly consumes much more time. How can we investigate query changes instead of assuming a traffic spike?",
+    "relevant_sources": [
+      "runbooks/traffic-spike.md",
+      "runbooks/database-high-cpu.md",
+      "runbooks/database-query-latency.md",
+      "deployment/deployment-validation.md"
+    ]
+  },
+  {
+    "id": "gold-errors-001",
+    "query": "How do timestamps and error patterns across unrelated endpoints help establish that dependency degradation preceded application failures?",
+    "relevant_sources": [
+      "runbooks/application-error-rate.md"
+    ]
+  },
+  {
+    "id": "gold-query-001",
+    "query": "Which query-plan, index and data-access changes should be checked when a query becomes slow?",
+    "relevant_sources": [
+      "runbooks/database-query-latency.md"
+    ]
+  },
+  {
+    "id": "gold-query-002",
+    "query": "What query fingerprint, execution count, rows examined and database-time measurements should be compared against a healthy period?",
+    "relevant_sources": [
+      "runbooks/database-query-latency.md",
+      "runbooks/database-high-cpu.md",
+      "incidents/inc-002-summary.md"
+    ]
+  },
+  {
+    "id": "gold-history-001",
+    "query": "Why should a historical primary-saturation incident pattern not be used as proof of the cause of the current incident?",
+    "relevant_sources": [
+      "incidents/inc-002-summary.md"
+    ]
+  },
+  {
+    "id": "gold-multihop-001",
+    "query": "After a rollout, database CPU, lock waits and application errors rise. How should an operator validate the release correlation, exclude a traffic spike and decide whether rollback is safe?",
+    "relevant_sources": [
+      "deployment/deployment-validation.md",
+      "deployment/deployment-process.md",
+      "runbooks/database-high-cpu.md",
+      "runbooks/database-query-latency.md",
+      "runbooks/application-error-rate.md",
+      "runbooks/traffic-spike.md",
+      "runbooks/deployment-rollback.md",
+      "incidents/inc-002-summary.md"
     ]
   }
 ]

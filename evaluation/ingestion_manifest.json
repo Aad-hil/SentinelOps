@@ -1,0 +1,16 @@
+[
+  "architecture/database-topology.md",
+  "architecture/github-web.md",
+  "architecture/request-flow.md",
+  "deployment/deployment-process.md",
+  "deployment/deployment-validation.md",
+  "incidents/inc-001-summary.md",
+  "incidents/inc-002-summary.md",
+  "runbooks/application-error-rate.md",
+  "runbooks/cache-failure.md",
+  "runbooks/database-high-cpu.md",
+  "runbooks/database-query-latency.md",
+  "runbooks/deployment-rollback.md",
+  "runbooks/network-latency.md",
+  "runbooks/traffic-spike.md"
+]

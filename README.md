@@ -254,6 +254,35 @@ pytest
 
 The benchmark is deterministic and uses synthetic incident evidence. It is intended to measure SentinelOps' reasoning pipeline, not to claim production incident-resolution accuracy.
 
+### RAG evaluation: ingestion success rate
+
+Run the first RAG quality gate independently of Bedrock, Qdrant, and the
+incident benchmark:
+
+```powershell
+python -m evaluation.ingestion_eval
+```
+
+The metric is the number of successfully ingested expected documents divided by
+the total expected documents, multiplied by 100. The acceptance threshold is
+**100%**. The evaluator runs the actual Markdown ingestion loader against
+[evaluation/ingestion_manifest.json](evaluation/ingestion_manifest.json), an
+independent inventory of required valid sources. Missing or empty required
+files fail the check; a loader exception fails the batch. Additional
+successfully ingested sources are reported but not scored until added to the
+manifest. Update the manifest when the expected knowledge corpus changes.
+
+The CLI lists missing/failed sources, returns exit code 0 for a pass, 1 for a
+metric failure, and 2 for invalid evaluation configuration. Run the offline
+regression tests with:
+
+```powershell
+python -m unittest discover -s tests/evaluation -p test_ingestion_eval.py -v
+```
+
+This is an ingestion coverage check, not a measurement of parsing accuracy
+or downstream retrieval quality.
+
 ## Benchmark provenance
 
 The benchmark contains controlled synthetic scenarios. Several scenarios are synthetic reconstructions of facts described in public GitHub availability reports; the repository explicitly labels their provenance and does not include private GitHub telemetry.

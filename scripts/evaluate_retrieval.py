@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -12,14 +13,15 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from evaluation.retrieval_metrics import (
     duplicate_source_count,
+    mean_precision_at_k,
     mean_reciprocal_rank,
+    precision_at_k,
     recall_at_k,
     unique_source_count,
 )
-from rag.reranking import LocalCrossEncoderReranker, diversify_results, rerank_results
-from rag.retrieval import KnowledgeRetriever
 
 CASES_PATH = PROJECT_ROOT / "evaluation" / "retrieval_cases.json"
+PRECISION_THRESHOLDS = {3: 0.60, 5: 0.45}
 
 
 def summarize(
@@ -38,6 +40,13 @@ def summarize(
     regressions = sum(recall < 1.0 for recall in recalls)
 
     print(f"=== {label} Summary ===")
+    for k, target in PRECISION_THRESHOLDS.items():
+        precision = mean_precision_at_k(ranked_sources, relevant_sets, k)
+        status = "PASS" if precision >= target else "FAIL"
+        print(
+            f"Precision@{k}:        {precision:.3f} "
+            f"({precision:.2%}) | target >= {target:.0%} | {status}"
+        )
     print(f"Recall@5:           {sum(recalls) / len(recalls):.3f}")
     print(f"MRR:                {mrr:.3f}")
     print(f"Avg unique sources: {sum(unique_counts) / len(unique_counts):.2f}")
@@ -53,6 +62,18 @@ def print_results(label: str, results: list, relevant: set[str]) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--summary-only",
+        action="store_true",
+        help="Skip per-query detail; print aggregate results only.",
+    )
+    args = parser.parse_args()
+
+    # Defer model/database imports so metric and reporting tests run offline.
+    from rag.reranking import LocalCrossEncoderReranker, diversify_results, rerank_results
+    from rag.retrieval import KnowledgeRetriever
+
     cases = json.loads(CASES_PATH.read_text(encoding="utf-8"))
     retriever = KnowledgeRetriever()
     reranker = LocalCrossEncoderReranker()
@@ -118,15 +139,24 @@ def main() -> None:
             diversified_source_list, relevant, top_k
         )
 
-        print(
-            f"[{case['id']}] baseline={baseline_recall:.3f} | "
-            f"reranked={reranked_recall:.3f} | "
-            f"diversified={diversified_recall:.3f}"
-        )
-        print_results("Baseline", baseline, relevant)
-        print_results("Reranked", reranked, relevant)
-        print_results("Reranked + diversified", diversified, relevant)
-        print()
+        if not args.summary_only:
+            print(
+                f"[{case['id']}] recall@5: baseline={baseline_recall:.3f} | "
+                f"reranked={reranked_recall:.3f} | "
+                f"diversified={diversified_recall:.3f}"
+            )
+            for label, sources in (
+                ("Baseline", baseline_source_list),
+                ("Reranked", reranked_source_list),
+                ("Diversified", diversified_source_list),
+            ):
+                p3 = precision_at_k(sources, relevant, 3)
+                p5 = precision_at_k(sources, relevant, 5)
+                print(f"  {label}: Precision@3={p3:.3f} | Precision@5={p5:.3f}")
+            print_results("Baseline", baseline, relevant)
+            print_results("Reranked", reranked, relevant)
+            print_results("Reranked + diversified", diversified, relevant)
+            print()
 
     summarize(
         baseline_sources,

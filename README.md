@@ -289,6 +289,13 @@ The retrieval benchmark contains 50 answerable queries mapped to all 14
 knowledge documents. See [the dataset documentation](evaluation/retrieval_dataset.md)
 for annotation rules, coverage, precision ceilings, and offline validation.
 
+Run the retrieval benchmark (requires the indexed Qdrant collection and
+Bedrock credentials), including Precision@3 and Precision@5:
+
+```powershell
+python -m scripts.evaluate_retrieval --summary-only
+```
+
 ## Benchmark provenance
 
 The benchmark contains controlled synthetic scenarios. Several scenarios are synthetic reconstructions of facts described in public GitHub availability reports; the repository explicitly labels their provenance and does not include private GitHub telemetry.

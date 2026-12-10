@@ -53,6 +53,31 @@ datasets; do not directly treat a score change as a retrieval improvement.
 The new queries may be reserved for later evaluation before tuning, but the
 existing runner evaluates all 50 and no independent holdout claim is made.
 
+## Run the precision evaluation
+
+With the existing knowledge collection indexed in your local Qdrant
+instance and AWS Bedrock credentials configured, run:
+
+```powershell
+python -m scripts.evaluate_retrieval --summary-only
+```
+
+The three existing configurations (baseline, reranked, diversified) are
+evaluated on the same 50 queries. Each summary reports macro-mean source-level
+Precision@3 (proposed target 60%) and Precision@5 (proposed target 45%),
+with independent PASS/FAIL indicators using unrounded scores. Omitting
+`--summary-only` also prints each query's scores and ranked results.
+These indicators are informational, not a CI exit-code gate.
+
+The retrieval strategies and their candidate pools are unchanged from the
+previous runner. The benchmark still reports its existing recall and MRR
+metrics. It requires real query embeddings from Bedrock, so a live run may
+incur embedding charges; the precision unit tests do not:
+
+```powershell
+python -m unittest discover -s tests/evaluation -p test_retrieval_precision.py -v
+```
+
 ## Validate the dataset offline
 
 ```powershell

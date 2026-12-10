@@ -5,6 +5,40 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 
+def precision_at_k(
+    retrieved_sources: Sequence[str],
+    relevant_sources: set[str],
+    k: int,
+) -> float:
+    """Count distinct relevant sources in the top-k, divided by k.
+
+    Repeated sources and missing rank positions earn no additional credit.
+    """
+    if k <= 0:
+        raise ValueError("k must be greater than zero")
+    return len(set(retrieved_sources[:k]) & relevant_sources) / k
+
+
+def mean_precision_at_k(
+    ranked_sources: Sequence[Sequence[str]],
+    relevant_sources: Sequence[set[str]],
+    k: int,
+) -> float:
+    """Macro-average precision across queries with the same fixed cutoff."""
+    if k <= 0:
+        raise ValueError("k must be greater than zero")
+    if len(ranked_sources) != len(relevant_sources):
+        raise ValueError("ranked_sources and relevant_sources must have equal length")
+    if not ranked_sources:
+        raise ValueError("At least one evaluation query is required.")
+    # Sum integer hit counts before division to avoid rounding at thresholds.
+    hits = sum(
+        len(set(results[:k]) & relevant)
+        for results, relevant in zip(ranked_sources, relevant_sources, strict=True)
+    )
+    return hits / (len(ranked_sources) * k)
+
+
 def recall_at_k(
     retrieved_sources: Sequence[str],
     relevant_sources: set[str],

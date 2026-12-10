@@ -88,7 +88,7 @@ class FakeLocalModel:
     def __init__(self):
         self.calls = []
 
-    def get_sentence_embedding_dimension(self):
+    def get_embedding_dimension(self):
         return 3
 
     def encode(self, texts, **kwargs):

@@ -75,9 +75,22 @@ with independent PASS/FAIL indicators using unrounded scores. Omitting
 `--summary-only` also prints each query's scores and ranked results.
 These indicators are informational, not a CI exit-code gate.
 
-The retrieval strategies and their candidate pools are unchanged from the
-previous runner. The benchmark still reports its existing recall and MRR
-metrics. To reproduce the original Bedrock-backed setup, add
+The baseline and plain reranked configurations still return the first five
+results. Diversification now runs on the full reranked candidate pool
+before selecting five, allowing lower-ranked candidates to replace excess
+chunks from the same source. Reranking is performed only once per query.
+The defaults remain ten candidates and two chunks per source. For a separate
+source-level experiment, run:
+
+```powershell
+python -m scripts.evaluate_retrieval --framework deepeval --summary-only --max-per-source 1
+```
+
+Optionally increase `--candidate-k` (e.g. 20) to explore the impact of candidate
+pool size. Change one setting at a time and keep the relevance labels and
+thresholds fixed. A one-chunk-per-source cap can improve source coverage
+but may omit useful additional evidence from a relevant document.
+The benchmark still reports its existing recall and MRR metrics. To reproduce the original Bedrock-backed setup, add
 `--embedding-backend bedrock`. That mode requires valid AWS credentials and
 the existing Qdrant collection and may incur embedding charges. The local
 mode uses a different embedding model, so report its results as a separate
@@ -105,7 +118,7 @@ dataset average, using the same targets as the native evaluator.
 This is not DeepEval's LLM-judged Contextual Precision metric (which measures
 ranking quality using semantic relevance). No judge model, hosted evaluation,
 or additional retrieval calls are introduced. Telemetry is opted out.
-Recall, MRR, diversity and the retrieval pipeline remain unchanged.
+Recall, MRR and diversity remain native metrics.
 The offline integration tests use synthetic rankings and the dataset's
 theoretical ceiling, not measured retrieval performance.
 

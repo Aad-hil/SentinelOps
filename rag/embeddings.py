@@ -110,7 +110,7 @@ class LocalEmbeddingProvider:
             from sentence_transformers import SentenceTransformer
 
             model = SentenceTransformer(model_name, device=device)
-        dimension = model.get_sentence_embedding_dimension()
+        dimension = model.get_embedding_dimension()
         if not isinstance(dimension, int) or dimension <= 0:
             raise ValueError("Local embedding model must report a positive dimension")
         self.model_name = model_name

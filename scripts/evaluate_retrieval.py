@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
@@ -19,6 +21,10 @@ from evaluation.retrieval_metrics import (
     recall_at_k,
     unique_source_count,
 )
+
+if TYPE_CHECKING:
+    from rag.reranking import Reranker
+    from rag.retrieval import RetrievalResult
 
 CASES_PATH = PROJECT_ROOT / "evaluation" / "retrieval_cases.json"
 PRECISION_THRESHOLDS = {3: 0.60, 5: 0.45}
@@ -119,6 +125,29 @@ def build_evaluation_retriever(backend: str, knowledge_root: Path):
     return KnowledgeRetriever(embedding_provider=provider, vector_store=store)
 
 
+def rank_configurations(
+    query: str,
+    candidates: Sequence[RetrievalResult],
+    reranker: Reranker,
+    *,
+    top_k: int,
+    max_per_source: int,
+) -> tuple[list[RetrievalResult], list[RetrievalResult], list[RetrievalResult]]:
+    """Rerank once, then diversify the full candidate pool before truncation."""
+    from rag.reranking import diversify_results, rerank_results
+
+    ranked_candidates = rerank_results(
+        query, candidates, reranker, top_k=max(top_k, len(candidates))
+    )
+    return (
+        list(candidates[:top_k]),
+        ranked_candidates[:top_k],
+        diversify_results(
+            ranked_candidates, top_k=top_k, max_per_source=max_per_source
+        ),
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -138,7 +167,19 @@ def main() -> None:
         default="local",
         help="Local CPU embeddings and a fresh in-memory index (default), or Bedrock.",
     )
+    parser.add_argument(
+        "--candidate-k", type=int, default=10,
+        help="Number of candidates to retrieve and rerank (default: 10).",
+    )
+    parser.add_argument(
+        "--max-per-source", type=int, default=2,
+        help="Maximum chunks per document in diversified results (default: 2).",
+    )
     args = parser.parse_args()
+    if args.candidate_k < 5:
+        parser.error("--candidate-k must be at least 5")
+    if args.max_per_source < 1:
+        parser.error("--max-per-source must be at least 1")
 
     if args.framework == "deepeval":
         try:
@@ -150,20 +191,16 @@ def main() -> None:
             )
 
     # Defer model/database imports so metric and reporting tests run offline.
-    from rag.reranking import (
-        LocalCrossEncoderReranker,
-        diversify_results,
-        rerank_results,
-    )
+    from rag.reranking import LocalCrossEncoderReranker
 
     cases = json.loads(CASES_PATH.read_text(encoding="utf-8"))
     queries = [case["query"] for case in cases]
     retriever = build_evaluation_retriever(args.embedding_backend, PROJECT_ROOT / "knowledge")
     print("Loading local cross-encoder reranker (first use may download weights)...")
     reranker = LocalCrossEncoderReranker(device="cpu")
-    candidate_k = 10
+    candidate_k = args.candidate_k
     top_k = 5
-    max_per_source = 2
+    max_per_source = args.max_per_source
 
     baseline_sources: list[list[str]] = []
     reranked_sources: list[list[str]] = []
@@ -184,15 +221,10 @@ def main() -> None:
     for case in cases:
         relevant = set(case["relevant_sources"])
         candidates = retriever.retrieve(case["query"], top_k=candidate_k)
-        baseline = candidates[:top_k]
-        reranked = rerank_results(
+        baseline, reranked, diversified = rank_configurations(
             case["query"],
             candidates,
             reranker,
-            top_k=top_k,
-        )
-        diversified = diversify_results(
-            reranked,
             top_k=top_k,
             max_per_source=max_per_source,
         )

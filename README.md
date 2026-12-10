@@ -289,8 +289,8 @@ The retrieval benchmark contains 50 answerable queries mapped to all 14
 knowledge documents. See [the dataset documentation](evaluation/retrieval_dataset.md)
 for annotation rules, coverage, precision ceilings, and offline validation.
 
-Run the retrieval benchmark (requires the indexed Qdrant collection and
-Bedrock credentials), including Precision@3 and Precision@5:
+Run the retrieval benchmark locally, including Precision@3 and Precision@5:
+The first run downloads the model weights; subsequent runs use the cached models.
 
 ```powershell
 python -m scripts.evaluate_retrieval --summary-only
@@ -305,8 +305,15 @@ python -m scripts.evaluate_retrieval --framework deepeval --summary-only
 
 DeepEval is an optional local evaluation backend, using the same 50 queries
 and macro precision thresholds (60% at 3, 45% at 5). No LLM judge or DeepEval
-account is needed; existing Bedrock embedding calls may still incur charges.
-Other metrics retain their native implementation.
+account is needed. By default the benchmark uses CPU MiniLM embeddings
+(`sentence-transformers/all-MiniLM-L6-v2`), a fresh in-memory Qdrant collection
+indexed from `knowledge/`, and the existing local cross-encoder reranker.
+No AWS credentials, paid inference, or Qdrant server is required.
+Other metrics retain their native implementation. Production retrieval is unchanged.
+
+For comparison with the original Bedrock-backed index, explicitly select
+`--embedding-backend bedrock` (requires the existing Qdrant collection and
+valid AWS credentials; embedding calls may incur charges).
 
 ## Benchmark provenance
 

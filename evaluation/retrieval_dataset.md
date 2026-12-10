@@ -55,8 +55,14 @@ existing runner evaluates all 50 and no independent holdout claim is made.
 
 ## Run the precision evaluation
 
-With the existing knowledge collection indexed in your local Qdrant
-instance and AWS Bedrock credentials configured, run:
+The default benchmark runs locally on CPU. It indexes `knowledge/` into a fresh
+in-memory Qdrant collection using `sentence-transformers/all-MiniLM-L6-v2`
+(384 dimensions), then embeds queries with that same model. The existing
+cross-encoder reranker also runs locally. Model weights are downloaded on
+first use and cached. No AWS credentials or separate Qdrant server is needed.
+The existing Bedrock collection is never modified.
+
+Run:
 
 ```powershell
 python -m scripts.evaluate_retrieval --summary-only
@@ -71,8 +77,11 @@ These indicators are informational, not a CI exit-code gate.
 
 The retrieval strategies and their candidate pools are unchanged from the
 previous runner. The benchmark still reports its existing recall and MRR
-metrics. It requires real query embeddings from Bedrock, so a live run may
-incur embedding charges; the precision unit tests do not:
+metrics. To reproduce the original Bedrock-backed setup, add
+`--embedding-backend bedrock`. That mode requires valid AWS credentials and
+the existing Qdrant collection and may incur embedding charges. The local
+mode uses a different embedding model, so report its results as a separate
+configuration. The precision unit tests do not use model inference:
 
 ```powershell
 python -m unittest discover -s tests/evaluation -p test_retrieval_precision.py -v

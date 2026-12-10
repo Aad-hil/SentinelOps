@@ -81,6 +81,44 @@ def print_results(label: str, results: list, relevant: set[str]) -> None:
         print(f"   {marker}{rank}. {result.score:.4f} | {result.source}")
 
 
+def build_evaluation_retriever(backend: str, knowledge_root: Path):
+    """Keep the local evaluation index isolated from the runtime Bedrock index."""
+    from rag.retrieval import KnowledgeRetriever
+
+    if backend == "bedrock":
+        print("Embedding backend: Bedrock (existing Qdrant collection)")
+        return KnowledgeRetriever()
+    if backend != "local":
+        raise ValueError(f"Unknown embedding backend: {backend}")
+
+    from qdrant_client import QdrantClient
+
+    from rag.embeddings import LocalEmbeddingProvider
+    from rag.indexer import index_knowledge
+    from rag.vector_store import QdrantVectorStore
+
+    print("Loading local embedding model (first use may download weights)...")
+    provider = LocalEmbeddingProvider()
+    store = QdrantVectorStore(
+        client=QdrantClient(":memory:"),
+        collection_name="sentinelops_eval_local",
+        dimension=provider.dimension,
+    )
+    result = index_knowledge(
+        knowledge_root=knowledge_root,
+        embedding_provider=provider,
+        vector_store=store,
+    )
+    if not result.vectors:
+        raise ValueError("Local knowledge index is empty; check the knowledge directory.")
+    print(
+        f"Embedding backend: {provider.model_name} ({provider.dimension} dimensions)\n"
+        f"Local index: {result.documents} documents, {result.chunks} chunks "
+        f"({result.vectors} vectors; in-memory Qdrant)"
+    )
+    return KnowledgeRetriever(embedding_provider=provider, vector_store=store)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -93,6 +131,12 @@ def main() -> None:
         choices=("native", "deepeval"),
         default="native",
         help="Precision scoring backend (default: native).",
+    )
+    parser.add_argument(
+        "--embedding-backend",
+        choices=("local", "bedrock"),
+        default="local",
+        help="Local CPU embeddings and a fresh in-memory index (default), or Bedrock.",
     )
     args = parser.parse_args()
 
@@ -111,12 +155,12 @@ def main() -> None:
         diversify_results,
         rerank_results,
     )
-    from rag.retrieval import KnowledgeRetriever
 
     cases = json.loads(CASES_PATH.read_text(encoding="utf-8"))
     queries = [case["query"] for case in cases]
-    retriever = KnowledgeRetriever()
-    reranker = LocalCrossEncoderReranker()
+    retriever = build_evaluation_retriever(args.embedding_backend, PROJECT_ROOT / "knowledge")
+    print("Loading local cross-encoder reranker (first use may download weights)...")
+    reranker = LocalCrossEncoderReranker(device="cpu")
     candidate_k = 10
     top_k = 5
     max_per_source = 2

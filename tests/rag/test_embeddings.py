@@ -82,3 +82,42 @@ def test_unexpected_embedding_dimension_is_rejected():
 
     with pytest.raises(ValueError, match="Expected 256 dimensions"):
         provider.embed_text("test")
+
+
+class FakeLocalModel:
+    def __init__(self):
+        self.calls = []
+
+    def get_sentence_embedding_dimension(self):
+        return 3
+
+    def encode(self, texts, **kwargs):
+        self.calls.append((texts, kwargs))
+        return [[float(i), 0.0, 1.0] for i, _ in enumerate(texts)]
+
+
+def test_local_embeddings_batch_and_query_share_model():
+    from rag.embeddings import LocalEmbeddingProvider
+
+    model = FakeLocalModel()
+    provider = LocalEmbeddingProvider(model=model)
+    assert provider.dimension == 3
+    assert provider.embed_documents(["first", "second"]) == [
+        [0.0, 0.0, 1.0], [1.0, 0.0, 1.0],
+    ]
+    assert provider.embed_text("query") == [0.0, 0.0, 1.0]
+    assert provider.embed_documents([]) == []
+    assert model.calls == [
+        (["first", "second"], {"normalize_embeddings": True, "show_progress_bar": False}),
+        (["query"], {"normalize_embeddings": True, "show_progress_bar": False}),
+    ]
+
+
+def test_local_embedding_validation():
+    from rag.embeddings import LocalEmbeddingProvider
+
+    provider = LocalEmbeddingProvider(model=FakeLocalModel())
+    with pytest.raises(ValueError, match="non-empty"):
+        provider.embed_text(" ")
+    with pytest.raises(ValueError, match="non-empty"):
+        provider.embed_documents(["valid", ""])

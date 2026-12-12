@@ -377,6 +377,24 @@ For comparison with the original Bedrock-backed index, explicitly select
 `--embedding-backend bedrock` (requires the existing Qdrant collection and
 valid AWS credentials; embedding calls may incur charges).
 
+### Investigation output faithfulness
+
+[Root-cause faithfulness evaluation](evaluation/faithfulness.md) measures
+the selected incident conclusion against collected telemetry and deployment
+observations, using DeepEval with a local Ollama judge. It adds a
+mean faithfulness >= 0.90 gate and a zero-unsupported-critical-claim gate.
+The local judge is checked against known supported and unsupported examples
+before the benchmark, and the report includes claim-level verdicts.
+
+```powershell
+python -m pip install -e ".[faithfulness]"
+ollama pull qwen2.5:7b
+python -m evaluation.faithfulness --incident-id INC-002 --export faithfulness_smoke.json
+```
+
+Remove `--incident-id INC-002` to run all 15 incidents. This optional
+evaluation does not modify the production investigation or retrieval pipeline.
+
 ## Benchmark provenance
 
 The benchmark contains controlled synthetic scenarios. Several scenarios are synthetic reconstructions of facts described in public GitHub availability reports; the repository explicitly labels their provenance and does not include private GitHub telemetry.

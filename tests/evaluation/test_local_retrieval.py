@@ -67,3 +67,38 @@ def test_custom_local_model_is_rejected_for_bedrock(tmp_path):
         build_evaluation_retriever(
             "bedrock", tmp_path, embedding_model="sentence-transformers/all-mpnet-base-v2"
         )
+
+
+
+def test_document_strategy_indexes_complete_corpus_once_per_source():
+    from pathlib import Path
+
+    knowledge = Path(__file__).resolve().parents[2] / "knowledge"
+    provider = LocalEmbeddingProvider(model=FakeSentenceModel(384))
+    with (
+        patch("rag.embeddings.LocalEmbeddingProvider", return_value=provider),
+        patch("rag.retrieval.BedrockEmbeddingProvider", side_effect=AssertionError("AWS")),
+        patch("rag.indexer.BedrockEmbeddingProvider", side_effect=AssertionError("AWS")),
+    ):
+        retriever = build_evaluation_retriever(
+            "local", knowledge, chunking_strategy="document"
+        )
+        try:
+            results = retriever.retrieve("database", top_k=20)
+            assert len(results) == 14
+            assert len({result.source for result in results}) == 14
+            for result in results:
+                assert result.chunk_id == f"{result.source}::document"
+                assert result.content == (knowledge / result.source).read_text(
+                    encoding="utf-8"
+                ).strip()
+        finally:
+            retriever.vector_store.client.close()
+
+
+def test_document_strategy_rejected_for_bedrock(tmp_path):
+    with (
+        patch("rag.retrieval.BedrockEmbeddingProvider", side_effect=AssertionError("AWS")),
+        pytest.raises(ValueError, match="requires the local backend"),
+    ):
+        build_evaluation_retriever("bedrock", tmp_path, chunking_strategy="document")

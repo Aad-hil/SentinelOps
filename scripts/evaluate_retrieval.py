@@ -92,11 +92,16 @@ def build_evaluation_retriever(
     knowledge_root: Path,
     *,
     embedding_model: str | None = None,
+    chunking_strategy: str = "section",
 ):
     """Keep the local evaluation index isolated from the runtime Bedrock index."""
     from rag.retrieval import KnowledgeRetriever
 
+    if chunking_strategy not in {"section", "document"}:
+        raise ValueError(f"Unknown chunking strategy: {chunking_strategy}")
     if backend == "bedrock":
+        if chunking_strategy != "section":
+            raise ValueError("--chunking-strategy document requires the local backend")
         if embedding_model is not None:
             raise ValueError("--embedding-model is available only with the local backend")
         print("Embedding backend: Bedrock (existing Qdrant collection)")
@@ -123,11 +128,13 @@ def build_evaluation_retriever(
         knowledge_root=knowledge_root,
         embedding_provider=provider,
         vector_store=store,
+        chunking_strategy=chunking_strategy,
     )
     if not result.vectors:
         raise ValueError("Local knowledge index is empty; check the knowledge directory.")
     print(
         f"Embedding backend: {provider.model_name} ({provider.dimension} dimensions)\n"
+        f"Chunking strategy: {chunking_strategy}\n"
         f"Local index: {result.documents} documents, {result.chunks} chunks "
         f"({result.vectors} vectors; in-memory Qdrant)"
     )
@@ -181,6 +188,12 @@ def main() -> None:
         help="Local Sentence Transformers model ID or path (default: all-MiniLM-L6-v2).",
     )
     parser.add_argument(
+        "--chunking-strategy",
+        choices=("section", "document"),
+        default="section",
+        help="Local indexing granularity: Markdown sections (default) or whole documents.",
+    )
+    parser.add_argument(
         "--candidate-k", type=int, default=10,
         help="Number of candidates to retrieve and rerank (default: 10).",
     )
@@ -191,6 +204,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.embedding_backend != "local" and args.embedding_model is not None:
         parser.error("--embedding-model is available only with the local backend")
+    if args.embedding_backend != "local" and args.chunking_strategy != "section":
+        parser.error("--chunking-strategy document requires the local backend")
     if args.candidate_k < 5:
         parser.error("--candidate-k must be at least 5")
     if args.max_per_source < 1:
@@ -214,6 +229,7 @@ def main() -> None:
         args.embedding_backend,
         PROJECT_ROOT / "knowledge",
         embedding_model=args.embedding_model,
+        chunking_strategy=args.chunking_strategy,
     )
     print("Loading local cross-encoder reranker (first use may download weights)...")
     reranker = LocalCrossEncoderReranker(device="cpu")

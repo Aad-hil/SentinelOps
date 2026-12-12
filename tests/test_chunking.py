@@ -70,3 +70,33 @@ def test_invalid_chunk_parameters():
             pass
         else:
             raise AssertionError("Expected ValueError for invalid chunk parameters")
+
+
+
+def test_document_strategy_preserves_complete_text_and_source():
+    documents = load_markdown_documents("knowledge")
+
+    chunks = chunk_documents(documents, strategy="document")
+
+    assert len(chunks) == len(documents) == 14
+    for document, chunk in zip(documents, chunks, strict=True):
+        assert chunk.content == document.content
+        assert chunk.source == document.source
+        assert chunk.category == document.category
+        assert chunk.chunk_id == f"{document.source}::document"
+        assert chunk.metadata["chunk_index"] == "0"
+
+
+def test_default_section_strategy_is_unchanged():
+    documents = load_markdown_documents("knowledge")
+    assert chunk_documents(documents) == chunk_documents(documents, strategy="section")
+    assert len(chunk_documents(documents)) == 40
+
+
+def test_unknown_chunking_strategy_rejected():
+    try:
+        chunk_documents([], strategy="unknown")
+    except ValueError as exc:
+        assert "Unknown chunking strategy" in str(exc)
+    else:
+        raise AssertionError("Expected ValueError for unknown strategy")

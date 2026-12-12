@@ -1,5 +1,5 @@
-from dataclasses import dataclass, field
 import re
+from dataclasses import dataclass, field
 
 from rag.models import Document
 
@@ -154,8 +154,26 @@ def chunk_documents(
     *,
     chunk_size: int = 900,
     chunk_overlap: int | None = None,
+    strategy: str = "section",
 ) -> list[DocumentChunk]:
-    """Chunk a collection of documents while preserving source order."""
+    """Chunk a collection of documents while preserving source order.
+
+    Document strategy emits one complete document per vector, intended for
+    the short-document retrieval experiment. It bypasses size and overlap.
+    """
+    if strategy == "document":
+        return [
+            DocumentChunk(
+                content=document.content,
+                source=document.source,
+                category=document.category,
+                chunk_id=f"{document.source}::document",
+                metadata={**document.metadata, "chunk_index": "0"},
+            )
+            for document in documents
+        ]
+    if strategy != "section":
+        raise ValueError(f"Unknown chunking strategy: {strategy}")
 
     chunks: list[DocumentChunk] = []
     for document in documents:

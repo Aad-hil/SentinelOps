@@ -102,6 +102,27 @@ size, so every run indexes the corpus using the same model as its queries.
 The first use of a different model downloads its weights. Higher dimension
 does not guarantee better precision; compare measured results.
 
+### Whole-document experiment
+
+The original section strategy yields 40 chunks, including six heading-only
+fragments. Since the current 14 source documents are short (416–1,223
+characters), test one complete document per vector and reranking input:
+
+```powershell
+python -m scripts.evaluate_retrieval --framework deepeval --summary-only --embedding-model sentence-transformers/all-mpnet-base-v2 --candidate-k 20 --max-per-source 1 --chunking-strategy document
+```
+
+The local index is rebuilt as 14 vectors. A requested candidate pool of 20
+now contains all 14 documents, with at most one vector per source.
+Compare against the same model, cap and requested candidate count with
+`--chunking-strategy section` (the default). For a comparison in which both
+rankers inspect every indexed item, use `--candidate-k 40` in both runs.
+This experiment changes indexing granularity and the actual candidate pool;
+it does not alter the golden labels or thresholds. Whole documents are
+appropriate for this small corpus but longer documents may exceed model
+token limits; verify input lengths before applying this to other corpora.
+Production indexing and the existing Bedrock collection remain unchanged.
+
 Optionally increase `--candidate-k` (e.g. 20) to explore the impact of candidate
 pool size. Change one setting at a time and keep the relevance labels and
 thresholds fixed. A one-chunk-per-source cap can improve source coverage

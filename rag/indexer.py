@@ -66,6 +66,7 @@ def index_knowledge(
     vector_store: QdrantVectorStore | None = None,
     chunk_size: int = 900,
     chunk_overlap: int | None = None,
+    chunking_strategy: str = "section",
 ) -> IndexResult:
     """Load, chunk, embed, and store the SentinelOps knowledge corpus."""
     documents = load_markdown_documents(knowledge_root)
@@ -74,6 +75,7 @@ def index_knowledge(
         documents,
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
+        strategy=chunking_strategy,
     )
 
     provider = embedding_provider or BedrockEmbeddingProvider()

@@ -394,6 +394,15 @@ python -m evaluation.faithfulness --incident-id INC-002 --export faithfulness_sm
 
 Remove `--incident-id INC-002` to run all 15 incidents. This optional
 evaluation does not modify the production investigation or retrieval pipeline.
+If the local judge fails calibration or is too slow, an offline, evidence-linked
+review is also available (no Ollama or DeepEval inference):
+
+```powershell
+python -m evaluation.faithfulness_review --export faithfulness_review_results.json
+```
+
+The bundled review is a preliminary ChatGPT evidence audit, pending independent
+human verification; its reproducible scores are not calibrated DeepEval scores.
 
 ## Benchmark provenance
 

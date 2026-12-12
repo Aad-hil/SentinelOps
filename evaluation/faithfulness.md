@@ -124,3 +124,46 @@ failed judge calibration or connection). A single-incident run is only a
 smoke test, not the full benchmark. The Python tests exercise the data
 contract and metric integration with fake local judge outputs; they never
 require a running Ollama server.
+
+## Offline evidence review (no model inference)
+
+The local Qwen judge passed the definite-cause controls but failed the
+supported-tentative-hypothesis control. Do not report its incomplete run as an
+automated faithfulness score. For this small synthetic corpus, an independent
+reviewer can label the actual claims and then reproduce the arithmetic without
+Ollama, DeepEval or external API calls:
+
+```powershell
+python -m evaluation.faithfulness_review --export faithfulness_review_results.json
+```
+
+`evaluation/faithfulness_review.json` contains an **initial ChatGPT-assisted
+review**, not independent human gold labels and not a calibrated DeepEval
+result. It records 34 atomic claims across 15 incidents, with exact observation
+references and rationales. The review judges tentative statements at their
+stated certainty: affirmative case-specific support for the trigger, effect
+and proposed linkage is required. A guess with no affirmative evidence remains
+borderline; a disjunction can be supported by a documented alternative, not by
+inventing evidence for all alternatives. A definite causal statement still
+requires affirmative evidence of causation. Neither a supported candidate nor
+a high confidence score establishes real-world causality.
+
+The scorer validates the current investigation output and evidence against the
+reviewed snapshot fingerprint, and validates every evidence reference. It
+rejects stale, incomplete or malformed reviews. The same macro >= 0.90 and
+zero unsupported/borderline gates apply. It replays saved judgments; it does
+not independently assess the meaning of new statements. To create a fresh
+worksheet when the graph changes (or for an independent human review):
+
+```powershell
+python -m evaluation.faithfulness_review --prepare faithfulness_worksheet.json
+```
+
+Review each original statement and its observed evidence, supply a named
+reviewer and `review_status: "human-reviewed"` only after actual human review,
+then fill each claim with its text, `yes`/`no`/`borderline` verdict, reason and
+exact `evidence_refs` copied from the observations. Do not edit snapshot digests
+to reuse stale labels. Run the reviewed worksheet with
+`--review-file faithfulness_worksheet.json`. Exit codes: 0 = gates pass,
+1 = completed review with failed gates, 2 = incomplete or stale review.
+Keep the automated judge as a separate, optional experiment.

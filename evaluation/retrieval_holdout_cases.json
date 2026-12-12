@@ -1,0 +1,426 @@
+[
+  {
+    "id": "holdout-001-pool-evidence",
+    "query": "A pool dashboard shows utilization approaching its configured limit, but neither acquisition time nor the wait queue has increased. What additional evidence would help establish actual connection pool exhaustion?",
+    "relevant_sources": [
+      "incidents/inc-001-summary.md"
+    ],
+    "label_rationale": {
+      "incidents/inc-001-summary.md": "Describes acquisition time, utilization, connection wait queues and request failures as exhaustion signals."
+    }
+  },
+  {
+    "id": "holdout-002-pool-timeline",
+    "query": "A connection-pool configuration changed yesterday. Database latency rose before the application began waiting for connections. What should the operator compare before deciding the pool is undersized?",
+    "relevant_sources": [
+      "incidents/inc-001-summary.md",
+      "runbooks/database-high-cpu.md",
+      "runbooks/database-query-latency.md"
+    ],
+    "label_rationale": {
+      "incidents/inc-001-summary.md": "Explicitly compares pool metrics with database latency and configuration changes; warns against changing capacity without understanding workload.",
+      "runbooks/database-high-cpu.md": "Connection pressure, query execution and storage/lock signals help check underlying database workload rather than assuming the pool is undersized.",
+      "runbooks/database-query-latency.md": "Compare query latency, execution volume and healthy-window behavior to establish whether workload rather than pool capacity changed."
+    }
+  },
+  {
+    "id": "holdout-003-node-aggregation",
+    "query": "The monitoring dashboard averages CPU across the writer and read replicas. Which node-level observations should be separated out before investigating a possible write-path bottleneck?",
+    "relevant_sources": [
+      "architecture/database-topology.md",
+      "runbooks/database-high-cpu.md",
+      "incidents/inc-002-summary.md"
+    ],
+    "label_rationale": {
+      "architecture/database-topology.md": "Primary handles writes; compare primary CPU, query load, queues, storage latency and locks with replicas.",
+      "runbooks/database-high-cpu.md": "Specifically directs comparison of primary CPU with replicas and inspection of node-level workload and resource pressure.",
+      "incidents/inc-002-summary.md": "Lists primary-specific CPU, query execution, rows examined, lock and queue pressure as investigation signals."
+    }
+  },
+  {
+    "id": "holdout-004-storage-alternative",
+    "query": "Write requests slow down while replica metrics stay normal; the primary shows higher storage latency, but there is no obvious new query pattern. What other primary-specific conditions should be investigated?",
+    "relevant_sources": [
+      "architecture/database-topology.md",
+      "runbooks/database-high-cpu.md",
+      "runbooks/database-query-latency.md",
+      "incidents/inc-002-summary.md"
+    ],
+    "label_rationale": {
+      "architecture/database-topology.md": "Identifies primary-only bottlenecks, storage latency, locks, queues and workload conditions.",
+      "runbooks/database-high-cpu.md": "Guides checks of lock waits, queue depth, connection pressure and storage latency even without an identified query change.",
+      "runbooks/database-query-latency.md": "Explicitly identifies storage latency, lock contention and infrastructure changes as competing workload explanations.",
+      "incidents/inc-002-summary.md": "Identifies primary lock or queue pressure and workload measures as relevant to primary saturation."
+    }
+  },
+  {
+    "id": "holdout-005-escalation",
+    "query": "Traces identify the production database as the affected dependency. What escalation instruction should the on-call engineer follow before restarting application instances or changing application capacity?",
+    "relevant_sources": [
+      "runbooks/application-error-rate.md"
+    ],
+    "label_rationale": {
+      "runbooks/application-error-rate.md": "Explicitly says to use database investigation runbooks before restarting application instances or changing application capacity when the affected dependency is a production database."
+    }
+  },
+  {
+    "id": "holdout-006-endpoint-timing",
+    "query": "Only one API endpoint has become slower. Its business-logic span has not changed. What trace and application metric comparison identifies where the additional request time is spent?",
+    "relevant_sources": [
+      "architecture/request-flow.md",
+      "runbooks/application-error-rate.md"
+    ],
+    "label_rationale": {
+      "architecture/request-flow.md": "Uses dependency-span duration and application metrics to separate application-side from downstream latency.",
+      "runbooks/application-error-rate.md": "Identifies affected endpoint/request class, checks latency against healthy services and inspects dependency calls in traces."
+    }
+  },
+  {
+    "id": "holdout-007-healthy-process",
+    "query": "The process-health dashboard stays green, but multiple unrelated endpoints slow down as a shared database dependency becomes slower, before error rates rise. Why might the health dashboard be misleading, and which dependency evidence is useful?",
+    "relevant_sources": [
+      "architecture/github-web.md",
+      "architecture/request-flow.md",
+      "runbooks/application-error-rate.md",
+      "architecture/database-topology.md"
+    ],
+    "label_rationale": {
+      "architecture/github-web.md": "Healthy application process does not rule out a downstream database problem; correlate application metrics and dependency traces.",
+      "architecture/request-flow.md": "Database work in the request path can increase end-to-end latency even when process health is normal; inspect spans.",
+      "runbooks/application-error-rate.md": "Increasing dependency latency can precede timeout/error increases; compare unrelated endpoints and dependency telemetry.",
+      "architecture/database-topology.md": "Database saturation can propagate as dependency latency, timeouts and application errors."
+    }
+  },
+  {
+    "id": "holdout-008-rollout-status",
+    "query": "During a partially completed rollout, responders need to identify exactly which application version is in progress before correlating telemetry. Which release-record fields establish that?",
+    "relevant_sources": [
+      "deployment/deployment-process.md"
+    ],
+    "label_rationale": {
+      "deployment/deployment-process.md": "Requires service, new and previous versions, deployment timestamp, change summary and rollout status."
+    }
+  },
+  {
+    "id": "holdout-009-rollback-capture",
+    "query": "An emergency rollback may erase useful diagnostic context. Which evidence should be preserved before execution and which release record identifies the affected version?",
+    "relevant_sources": [
+      "runbooks/deployment-rollback.md",
+      "deployment/deployment-process.md",
+      "deployment/deployment-validation.md"
+    ],
+    "label_rationale": {
+      "runbooks/deployment-rollback.md": "Requires logs, metrics, traces and deployment metadata capture when possible and confirmation of service and version.",
+      "deployment/deployment-process.md": "Specifies service, versions, timestamp, change summary and rollout status in the production deployment record.",
+      "deployment/deployment-validation.md": "Requires preserving telemetry around the change window for before/after comparison."
+    }
+  },
+  {
+    "id": "holdout-010-silent-regression",
+    "query": "A rollout passes basic application checks and the error rate is unchanged, but a new expensive query fingerprint appears. What post-rollout evidence makes this a potential regression worth investigating?",
+    "relevant_sources": [
+      "deployment/deployment-validation.md",
+      "runbooks/database-query-latency.md",
+      "runbooks/database-high-cpu.md",
+      "incidents/inc-002-summary.md"
+    ],
+    "label_rationale": {
+      "deployment/deployment-validation.md": "A new or unusually expensive query fingerprint or resource increase after rollout is a regression signal; monitor resource and query metrics.",
+      "runbooks/database-query-latency.md": "Compare changed query behavior with healthy windows, plans and release timing; connect it to workload pressure.",
+      "runbooks/database-high-cpu.md": "Investigate expensive fingerprints before/after the suspected deployment and check other explanations.",
+      "incidents/inc-002-summary.md": "For degradation following rollout, compare workloads before and after and determine whether query or request-path behavior changed."
+    }
+  },
+  {
+    "id": "holdout-011-tail-versus-total",
+    "query": "One query has a higher p99 latency but runs far less often, and total database time is unchanged. What measures determine whether it is actually a major source of load rather than merely slow per execution?",
+    "relevant_sources": [
+      "runbooks/database-query-latency.md",
+      "runbooks/database-high-cpu.md",
+      "incidents/inc-002-summary.md"
+    ],
+    "label_rationale": {
+      "runbooks/database-query-latency.md": "Separates latency percentiles, execution frequency and total database time as workload measures.",
+      "runbooks/database-high-cpu.md": "Calls per minute, execution time, rows and total database time establish whether a fingerprint accounts for a large share of load.",
+      "incidents/inc-002-summary.md": "Query latency, execution volume and rows examined are complementary saturation signals."
+    }
+  },
+  {
+    "id": "holdout-012-rows-versus-calls",
+    "query": "Two query fingerprints changed: one examines more rows for the same returned rows, while the other simply runs more frequently. Which evidence distinguishes per-call inefficiency from increased execution frequency?",
+    "relevant_sources": [
+      "runbooks/database-query-latency.md",
+      "runbooks/database-high-cpu.md",
+      "deployment/deployment-validation.md",
+      "incidents/inc-002-summary.md"
+    ],
+    "label_rationale": {
+      "runbooks/database-query-latency.md": "Rows examined/returned, execution count, execution time and query plan/index checks identify the two mechanisms.",
+      "runbooks/database-high-cpu.md": "Explicitly uses calls per minute, rows examined and returned, execution time and total database time for expensive queries.",
+      "deployment/deployment-validation.md": "Monitors query execution time and query volume and recognizes changed execution characteristics after rollout.",
+      "incidents/inc-002-summary.md": "Lists query latency, query execution volume and rows examined as relevant saturation evidence."
+    }
+  },
+  {
+    "id": "holdout-013-throughput-decoupling",
+    "query": "Traffic doubles on a single endpoint, but database query execution rate does not increase. What checks would establish whether the traffic increase actually explains the database pressure?",
+    "relevant_sources": [
+      "runbooks/traffic-spike.md",
+      "runbooks/database-high-cpu.md",
+      "runbooks/database-query-latency.md"
+    ],
+    "label_rationale": {
+      "runbooks/traffic-spike.md": "Compares traffic with baseline, endpoint distribution and database execution rate; traffic alone does not establish cause.",
+      "runbooks/database-high-cpu.md": "Checks query rate, latency, fingerprint distribution and unrelated traffic/infrastructure explanations.",
+      "runbooks/database-query-latency.md": "Compares execution frequency, query time and total resource contribution; treats traffic growth as a competing explanation."
+    }
+  },
+  {
+    "id": "holdout-014-scaling-or-cache",
+    "query": "Application autoscaling responded normally to a request surge, but backend request volume remains unusually high. What evidence separates increased external traffic from reduced cache effectiveness?",
+    "relevant_sources": [
+      "runbooks/traffic-spike.md",
+      "runbooks/cache-failure.md"
+    ],
+    "label_rationale": {
+      "runbooks/traffic-spike.md": "Compare request/DB execution volume with baseline, endpoint distribution, autoscaling and rate limiting.",
+      "runbooks/cache-failure.md": "Compare cache hit rate, evictions and corresponding backend request volume to establish cache-related load."
+    }
+  },
+  {
+    "id": "holdout-015-cache-decoupling",
+    "query": "Cache hit rate falls, but backend request volume does not increase. What evidence is missing before attributing database pressure to the cache?",
+    "relevant_sources": [
+      "runbooks/cache-failure.md"
+    ],
+    "label_rationale": {
+      "runbooks/cache-failure.md": "Requires measurable cache behavior changes and a corresponding increase in backend workload, not a cache change alone."
+    }
+  },
+  {
+    "id": "holdout-016-cache-timeline",
+    "query": "Evictions increase only after application errors begin. What timing and workload evidence would make a cache-failure explanation less convincing?",
+    "relevant_sources": [
+      "runbooks/cache-failure.md",
+      "runbooks/application-error-rate.md"
+    ],
+    "label_rationale": {
+      "runbooks/cache-failure.md": "Requires cache changes accompanied by increased backend request volume.",
+      "runbooks/application-error-rate.md": "Correlates timestamps to determine whether dependency degradation preceded application failures."
+    }
+  },
+  {
+    "id": "holdout-017-retry-evidence",
+    "query": "Transport retries are rising while expensive query timings remain steady. What observations would support investigating the network path instead of treating the event as a database-workload regression?",
+    "relevant_sources": [
+      "runbooks/network-latency.md",
+      "architecture/request-flow.md",
+      "runbooks/application-error-rate.md"
+    ],
+    "label_rationale": {
+      "runbooks/network-latency.md": "Inspect connection errors, packet loss, transport retries and latency on the affected path; contrast with query execution/resource changes.",
+      "architecture/request-flow.md": "Dependency span durations distinguish downstream latency from local application processing.",
+      "runbooks/application-error-rate.md": "Inspect dependency traces and correlate network and database telemetry with application symptoms."
+    }
+  },
+  {
+    "id": "holdout-018-connection-errors",
+    "query": "Connection errors between the application and a dependency increase, but packet loss looks normal. What other measurements and timing evidence would help assess an affected network path?",
+    "relevant_sources": [
+      "runbooks/network-latency.md",
+      "architecture/request-flow.md",
+      "runbooks/application-error-rate.md"
+    ],
+    "label_rationale": {
+      "runbooks/network-latency.md": "Other network indicators include transport retries and path latency; one stable indicator is insufficient.",
+      "architecture/request-flow.md": "Inspect the affected dependency span and correlate its duration with application metrics.",
+      "runbooks/application-error-rate.md": "Inspect dependency calls in traces, correlate network telemetry and compare affected request classes with healthy services."
+    }
+  },
+  {
+    "id": "holdout-019-rollback-mixed",
+    "query": "After reverting the application release, errors decline but database load continues to worsen. Can the rollback be called successful, and what should responders monitor?",
+    "relevant_sources": [
+      "runbooks/deployment-rollback.md"
+    ],
+    "label_rationale": {
+      "runbooks/deployment-rollback.md": "Success requires service indicators to return toward baseline and suspected failure signal to stop worsening; monitor errors, latency, dependency health and database load."
+    }
+  },
+  {
+    "id": "holdout-020-compatibility-after-approval",
+    "query": "Rollback approval is recorded, but the operator discovers uncertainty about database compatibility between versions. Which safety prerequisite is still unresolved, and which pre-release validation check could have exposed it?",
+    "relevant_sources": [
+      "runbooks/deployment-rollback.md",
+      "deployment/deployment-validation.md"
+    ],
+    "label_rationale": {
+      "runbooks/deployment-rollback.md": "Check rollback support and whether DB/schema changes make rollback unsafe, separately from approval.",
+      "deployment/deployment-validation.md": "Pre-rollout validation includes database compatibility in a representative environment."
+    }
+  },
+  {
+    "id": "holdout-021-pattern-and-fingerprint",
+    "query": "An incident report claims that matching the historical primary-saturation scenario and finding the same query fingerprint is enough to identify the current root cause. What evidence is still required?",
+    "relevant_sources": [
+      "incidents/inc-002-summary.md",
+      "runbooks/database-query-latency.md"
+    ],
+    "label_rationale": {
+      "incidents/inc-002-summary.md": "Historical scenario describes a pattern, not proof of a specific incident; requires incident-specific telemetry.",
+      "runbooks/database-query-latency.md": "Fingerprint alone is not root-cause evidence; establish temporal and causal links to resource pressure and application impact."
+    }
+  },
+  {
+    "id": "holdout-022-two-failure-patterns",
+    "query": "Two incidents both produce request failures: one has pool utilization near its limit and long acquisition waits; the other has expensive queries and rising primary queues. Which measurements separate these investigation paths?",
+    "relevant_sources": [
+      "incidents/inc-001-summary.md",
+      "incidents/inc-002-summary.md",
+      "runbooks/database-high-cpu.md",
+      "architecture/database-topology.md",
+      "runbooks/database-query-latency.md"
+    ],
+    "label_rationale": {
+      "incidents/inc-001-summary.md": "Defines pool exhaustion signals and comparison with database latency.",
+      "incidents/inc-002-summary.md": "Defines primary saturation signals including CPU, queries, queues and request failure.",
+      "runbooks/database-high-cpu.md": "Provides primary-specific workload, lock, queue and connection-pressure checks.",
+      "architecture/database-topology.md": "Explains primary bottlenecks, node comparisons and queue/lock/storage measurements.",
+      "runbooks/database-query-latency.md": "Provides query-specific execution rate, latency and resource contribution checks."
+    }
+  },
+  {
+    "id": "holdout-023-slowdown-before-errors",
+    "query": "The application fails intermittently during database slowdowns. How can responders demonstrate that degraded query behavior precedes and contributes to the failures rather than merely occurring at the same time?",
+    "relevant_sources": [
+      "runbooks/database-query-latency.md",
+      "runbooks/application-error-rate.md",
+      "architecture/request-flow.md",
+      "architecture/github-web.md",
+      "incidents/inc-002-summary.md"
+    ],
+    "label_rationale": {
+      "runbooks/database-query-latency.md": "Requires temporal and causal relationships between query behavior, database pressure and app impact.",
+      "runbooks/application-error-rate.md": "Correlate timestamps, dependency calls and cross-endpoint failure patterns.",
+      "architecture/request-flow.md": "Correlate dependency span duration with application metrics to localize the delay.",
+      "architecture/github-web.md": "Application errors should be correlated with shared dependency telemetry and distributed traces.",
+      "incidents/inc-002-summary.md": "Relates primary saturation and request failures; requires incident-specific telemetry and workload/path comparison."
+    }
+  },
+  {
+    "id": "holdout-024-missing-release-context",
+    "query": "The release timestamp and new version are available, but the change summary and healthy-period measurements were not preserved. What is missing from the release evidence needed to assess a regression and justify rollback?",
+    "relevant_sources": [
+      "deployment/deployment-process.md",
+      "deployment/deployment-validation.md",
+      "runbooks/deployment-rollback.md"
+    ],
+    "label_rationale": {
+      "deployment/deployment-process.md": "Requires change summary, previous version and other metadata; timing is not causal proof.",
+      "deployment/deployment-validation.md": "Preserve change-window telemetry to compare before/after behavior and identify resource or query regressions.",
+      "runbooks/deployment-rollback.md": "Compare with previous known-good version and capture logs/metrics/traces; document reason and supporting evidence."
+    }
+  },
+  {
+    "id": "holdout-025-changed-request-path",
+    "query": "A rollout change summary lists modifications to a request path. Traces show a different downstream span duration afterward. How should the change record and monitoring be used to determine whether the release plausibly affected that path?",
+    "relevant_sources": [
+      "deployment/deployment-process.md",
+      "architecture/request-flow.md",
+      "deployment/deployment-validation.md"
+    ],
+    "label_rationale": {
+      "deployment/deployment-process.md": "Inspect change summary for components plausibly affecting failing path; combine timing with telemetry and traces.",
+      "architecture/request-flow.md": "Dependency span duration and app metric correlation show where request latency arises.",
+      "deployment/deployment-validation.md": "Monitor application latency/errors with dependency metrics and compare telemetry around release."
+    }
+  },
+  {
+    "id": "holdout-026-leading-dependency-signal",
+    "query": "A user-facing error alert has not fired yet, but several unrelated request classes have developed slow dependency calls. What leading indicator should responders watch, and how should they use healthy services for comparison?",
+    "relevant_sources": [
+      "runbooks/application-error-rate.md",
+      "architecture/request-flow.md"
+    ],
+    "label_rationale": {
+      "runbooks/application-error-rate.md": "Increasing dependency latency may precede timeout/error increases; compare latency/error rates against healthy services and unrelated endpoints.",
+      "architecture/request-flow.md": "Dependency spans correlated with application metrics can identify downstream contributors."
+    }
+  },
+  {
+    "id": "holdout-027-locks-without-cpu",
+    "query": "After a rollout, lock waits and connection pressure rise, but CPU and expensive-query counts have barely changed. Which workload and dependency metrics should be reviewed before concluding the primary is CPU-bound?",
+    "relevant_sources": [
+      "deployment/deployment-validation.md",
+      "runbooks/database-high-cpu.md",
+      "architecture/database-topology.md",
+      "runbooks/database-query-latency.md",
+      "incidents/inc-002-summary.md"
+    ],
+    "label_rationale": {
+      "deployment/deployment-validation.md": "After rollout monitor query time/volume, CPU, locks, connection pressure, storage, and request latency/errors.",
+      "runbooks/database-high-cpu.md": "Check replica comparisons, query execution rate, lock waits, queue depth, connection pressure and storage.",
+      "architecture/database-topology.md": "Node-specific resource and lock/queue measurements establish primary bottlenecks.",
+      "runbooks/database-query-latency.md": "Check competing explanations including lock contention and storage latency.",
+      "incidents/inc-002-summary.md": "Requires workload, lock/queue, query and request evidence to investigate primary saturation."
+    }
+  },
+  {
+    "id": "holdout-028-capacity-downstream",
+    "query": "An application pool is genuinely undersized and increasing its capacity is proposed. What risk does that create downstream, and which database observations could show that pressure has simply moved?",
+    "relevant_sources": [
+      "incidents/inc-001-summary.md",
+      "runbooks/database-high-cpu.md",
+      "architecture/database-topology.md",
+      "incidents/inc-002-summary.md"
+    ],
+    "label_rationale": {
+      "incidents/inc-001-summary.md": "Warns that changing pool capacity without understanding workload can move pressure to the database.",
+      "runbooks/database-high-cpu.md": "Connection pressure, query load, CPU, queue depth and storage signals reveal database resource pressure.",
+      "architecture/database-topology.md": "Primary-specific CPU, workload, queue depth, lock waits and storage latency reveal primary bottlenecks.",
+      "incidents/inc-002-summary.md": "Lists primary CPU, query latency and volume, lock/queue pressure, request latency and errors as signs of database saturation."
+    }
+  },
+  {
+    "id": "holdout-029-confounded-rollback",
+    "query": "High primary CPU and application degradation appear shortly after a deployment, but an unrelated traffic increase occurred at the same time. What evidence must be collected before using the release as a reason for rollback?",
+    "relevant_sources": [
+      "runbooks/database-high-cpu.md",
+      "deployment/deployment-process.md",
+      "runbooks/traffic-spike.md",
+      "runbooks/deployment-rollback.md",
+      "deployment/deployment-validation.md",
+      "runbooks/database-query-latency.md",
+      "incidents/inc-002-summary.md"
+    ],
+    "label_rationale": {
+      "runbooks/database-high-cpu.md": "Check whether changed workload/fingerprint or unrelated traffic/infrastructure explains resource increase; confirm rollback safety.",
+      "deployment/deployment-process.md": "Deployment timing alone is correlation; inspect change summary, versions and telemetry/traces.",
+      "runbooks/traffic-spike.md": "Compare request volume, endpoint distribution and query execution rate to establish contribution of traffic.",
+      "runbooks/deployment-rollback.md": "Capture evidence, confirm affected service/version and assess support, schema safety and approval.",
+      "deployment/deployment-validation.md": "Compare telemetry before and after rollout and monitor query/resource/application changes.",
+      "runbooks/database-query-latency.md": "Compare query behavior with the healthy window, correlate changes with deployments and check traffic growth as a competing explanation.",
+      "incidents/inc-002-summary.md": "For post-deployment primary saturation, compare workload before and after and determine whether a query or request path changed; requires incident-specific evidence."
+    }
+  },
+  {
+    "id": "holdout-030-competing-timeline",
+    "query": "A database query slowdown preceded application errors, cache indicators changed later, and network indicators stayed stable. A release occurred earlier. What evidence distinguishes a later symptom from a release-related workload regression?",
+    "relevant_sources": [
+      "runbooks/application-error-rate.md",
+      "runbooks/cache-failure.md",
+      "runbooks/network-latency.md",
+      "deployment/deployment-process.md",
+      "deployment/deployment-validation.md",
+      "runbooks/database-query-latency.md"
+    ],
+    "label_rationale": {
+      "runbooks/application-error-rate.md": "Use timestamp ordering, dependency metrics and traces to determine whether degradation preceded errors.",
+      "runbooks/cache-failure.md": "Cache hypothesis needs a measurable cache change and corresponding backend workload increase.",
+      "runbooks/network-latency.md": "Transport indicators and path latency help assess whether network problems support a hypothesis.",
+      "deployment/deployment-process.md": "Timing alone cannot prove release causation; examine changed components and corroborating telemetry/traces.",
+      "deployment/deployment-validation.md": "Preserve before-and-after telemetry and assess resource, query, dependency and application changes after release.",
+      "runbooks/database-query-latency.md": "Correlate changed query behavior with release timing and establish a temporal and causal relationship to resource pressure and application impact."
+    }
+  }
+]

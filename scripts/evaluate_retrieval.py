@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     from rag.retrieval import RetrievalResult
 
 CASES_PATH = PROJECT_ROOT / "evaluation" / "retrieval_cases.json"
+HOLDOUT_CASES_PATH = PROJECT_ROOT / "evaluation" / "retrieval_holdout_cases.json"
 PRECISION_TARGET_FRACTIONS = {3: 0.85, 5: 0.85}
 RECALL_K = 5
 RECALL_TARGET_FRACTION = 0.90
@@ -267,6 +268,10 @@ def summarize_adaptive(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--dataset", choices=("development", "holdout"), default="development",
+        help="Use the original tuning dataset (default) or the separate holdout questions.",
+    )
+    parser.add_argument(
         "--summary-only",
         action="store_true",
         help="Skip per-query detail; print aggregate results only.",
@@ -338,7 +343,9 @@ def main() -> None:
     # Defer model/database imports so metric and reporting tests run offline.
     from rag.reranking import DEFAULT_RERANKER_MODEL, LocalCrossEncoderReranker
 
-    cases = json.loads(CASES_PATH.read_text(encoding="utf-8"))
+    dataset_path = HOLDOUT_CASES_PATH if args.dataset == "holdout" else CASES_PATH
+    cases = json.loads(dataset_path.read_text(encoding="utf-8"))
+    print(f"Evaluation dataset: {args.dataset} ({dataset_path.name}, {len(cases)} queries)")
     queries = [case["query"] for case in cases]
     retriever = build_evaluation_retriever(
         args.embedding_backend,

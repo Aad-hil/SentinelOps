@@ -4,8 +4,11 @@ import json
 import unittest
 from pathlib import Path
 
+from evaluation.retrieval_metrics import precision_ceiling_at_k, recall_ceiling_at_k
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATASET_PATH = PROJECT_ROOT / "evaluation" / "retrieval_cases.json"
+HOLDOUT_PATH = PROJECT_ROOT / "evaluation" / "retrieval_holdout_cases.json"
 KNOWLEDGE_ROOT = PROJECT_ROOT / "knowledge"
 
 
@@ -59,6 +62,42 @@ class RetrievalDatasetTests(unittest.TestCase):
             for source in case["relevant_sources"]
         }
         self.assertEqual(labelled, self.sources)
+
+
+    def test_holdout_is_separate_complete_and_source_grounded(self):
+        holdout = json.loads(HOLDOUT_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(len(holdout), 30)
+        self.assertEqual(sum(len(case["relevant_sources"]) for case in holdout), 92)
+        development_ids = {case["id"] for case in self.cases}
+        development_queries = {
+            " ".join(case["query"].casefold().split()) for case in self.cases
+        }
+        holdout_ids = {case["id"] for case in holdout}
+        holdout_queries = {
+            " ".join(case["query"].casefold().split()) for case in holdout
+        }
+        self.assertEqual(len(holdout_ids), len(holdout))
+        self.assertEqual(len(holdout_queries), len(holdout))
+        self.assertFalse(development_ids & holdout_ids)
+        self.assertFalse(development_queries & holdout_queries)
+        covered = set()
+        for case in holdout:
+            with self.subTest(case=case["id"]):
+                self.assertTrue(case["id"].startswith("holdout-"))
+                self.assertTrue(case["query"].strip())
+                labels = case["relevant_sources"]
+                self.assertTrue(labels)
+                self.assertEqual(len(labels), len(set(labels)))
+                self.assertLessEqual(set(labels), self.sources)
+                rationale = case["label_rationale"]
+                self.assertEqual(set(rationale), set(labels))
+                self.assertTrue(all(isinstance(v, str) and v.strip() for v in rationale.values()))
+                covered.update(labels)
+        self.assertEqual(covered, self.sources)
+        relevant = [set(case["relevant_sources"]) for case in holdout]
+        self.assertAlmostEqual(precision_ceiling_at_k(relevant, 3), 37 / 45)
+        self.assertAlmostEqual(precision_ceiling_at_k(relevant, 5), 89 / 150)
+        self.assertAlmostEqual(recall_ceiling_at_k(relevant, 5), 0.984920634920635)
 
 
 if __name__ == "__main__":

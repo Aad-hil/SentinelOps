@@ -151,6 +151,26 @@ def test_adaptive_cli_compares_thresholds_without_additional_inference(tmp_path,
     assert "Returned precision (macro): 100.00%" in output
 
 
+def test_holdout_selector_uses_only_holdout_queries(tmp_path, capsys):
+    dataset = tmp_path / "holdout.json"
+    dataset.write_text(
+        json.dumps([{"id": "holdout-001", "query": "unseen query", "relevant_sources": ["a"]}]),
+        encoding="utf-8",
+    )
+    retriever = Mock()
+    retriever.retrieve.return_value = []
+    with (
+        patch.object(sys, "argv", ["evaluate_retrieval", "--dataset", "holdout", "--summary-only"]),
+        patch("scripts.evaluate_retrieval.CASES_PATH", tmp_path / "must-not-read.json"),
+        patch("scripts.evaluate_retrieval.HOLDOUT_CASES_PATH", dataset),
+        patch("scripts.evaluate_retrieval.build_evaluation_retriever", return_value=retriever),
+        patch("rag.reranking.LocalCrossEncoderReranker"),
+    ):
+        main()
+    retriever.retrieve.assert_called_once_with("unseen query", top_k=10)
+    assert "Evaluation dataset: holdout (holdout.json, 1 queries)" in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("model_name", [None, "BAAI/bge-reranker-base"])
 @pytest.mark.parametrize("use_fusion", [False, True])
 def test_evaluator_selects_local_reranker_model(model_name, use_fusion, capsys):

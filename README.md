@@ -363,6 +363,12 @@ count and empty retrieval count reveal coverage trade-offs. Filtering never
 uses golden labels, forces a result, or backfills removed documents.
 Validate thresholds on a separate holdout before adopting them in production.
 
+The [frozen holdout benchmark](evaluation/retrieval_holdout.md) contains 30 new
+questions and 92 source judgments, separate from the 50 development questions.
+Run the selected -10 policy with `--dataset holdout` and the configuration
+documented there. Do not tune on the holdout; its precision and recall gates
+use the same required fractions with ceilings derived from its own labels.
+
 For comparison with the original Bedrock-backed index, explicitly select
 `--embedding-backend bedrock` (requires the existing Qdrant collection and
 valid AWS credentials; embedding calls may incur charges).

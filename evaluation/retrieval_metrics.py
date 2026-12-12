@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from math import fsum, isclose
 
 
 def precision_at_k(
@@ -37,6 +38,36 @@ def mean_precision_at_k(
         for results, relevant in zip(ranked_sources, relevant_sources, strict=True)
     )
     return hits / (len(ranked_sources) * k)
+
+
+def precision_ceiling_at_k(relevant_sets: Sequence[set[str]], k: int) -> float:
+    """Maximum possible macro precision given the number of labelled sources."""
+    if k <= 0:
+        raise ValueError("k must be greater than zero")
+    if not relevant_sets or any(not relevant for relevant in relevant_sets):
+        raise ValueError("At least one nonempty relevance set per query is required.")
+    return sum(min(k, len(relevant)) for relevant in relevant_sets) / (
+        len(relevant_sets) * k
+    )
+
+
+def recall_ceiling_at_k(relevant_sets: Sequence[set[str]], k: int) -> float:
+    """Maximum possible macro recall, including queries with more than k labels."""
+    if k <= 0:
+        raise ValueError("k must be greater than zero")
+    if not relevant_sets or any(not relevant for relevant in relevant_sets):
+        raise ValueError("At least one nonempty relevance set per query is required.")
+    return fsum(
+        min(k, len(relevant)) / len(relevant) for relevant in relevant_sets
+    ) / len(relevant_sets)
+
+
+def meets_ceiling_target(score: float, ceiling: float, fraction: float) -> bool:
+    """Compare unrounded values with tolerance only for floating-point roundoff."""
+    if not 0 < ceiling <= 1 or not 0 < fraction <= 1:
+        raise ValueError("ceiling and target fraction must be in (0, 1]")
+    target = ceiling * fraction
+    return score >= target or isclose(score, target, rel_tol=0.0, abs_tol=1e-12)
 
 
 def recall_at_k(

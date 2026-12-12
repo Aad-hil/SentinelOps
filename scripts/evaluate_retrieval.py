@@ -6,6 +6,7 @@ import argparse
 import json
 import sys
 from collections.abc import Sequence
+from math import fsum
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -17,8 +18,11 @@ from evaluation.retrieval_metrics import (
     duplicate_source_count,
     mean_precision_at_k,
     mean_reciprocal_rank,
+    meets_ceiling_target,
     precision_at_k,
+    precision_ceiling_at_k,
     recall_at_k,
+    recall_ceiling_at_k,
     unique_source_count,
 )
 
@@ -27,7 +31,20 @@ if TYPE_CHECKING:
     from rag.retrieval import RetrievalResult
 
 CASES_PATH = PROJECT_ROOT / "evaluation" / "retrieval_cases.json"
-PRECISION_THRESHOLDS = {3: 0.60, 5: 0.45}
+PRECISION_TARGET_FRACTIONS = {3: 0.85, 5: 0.85}
+RECALL_K = 5
+RECALL_TARGET_FRACTION = 0.90
+
+
+def print_quality_gate(label: str, score: float, ceiling: float, fraction: float) -> None:
+    """Display the raw score, dataset-adjusted target and attainable ceiling."""
+    target = ceiling * fraction
+    status = "PASS" if meets_ceiling_target(score, ceiling, fraction) else "FAIL"
+    print(
+        f"{label + ':':<20}{score:.3f} ({score:.2%}) | "
+        f"target >= {target:.2%} | ceiling {ceiling:.2%} "
+        f"({fraction:.0%} required) | {status}"
+    )
 
 
 def summarize(
@@ -41,7 +58,7 @@ def summarize(
     queries: list[str] | None = None,
 ) -> None:
     recalls = [
-        recall_at_k(sources, relevant, 5)
+        recall_at_k(sources, relevant, RECALL_K)
         for sources, relevant in zip(ranked_sources, relevant_sets, strict=True)
     ]
     mrr = mean_reciprocal_rank(ranked_sources, relevant_sets)
@@ -53,12 +70,12 @@ def summarize(
         if queries is None:
             raise ValueError("DeepEval requires the original evaluation queries.")
         precisions = evaluate_precision(
-            queries, ranked_sources, relevant_sets, tuple(PRECISION_THRESHOLDS)
+            queries, ranked_sources, relevant_sets, tuple(PRECISION_TARGET_FRACTIONS)
         )
     elif framework == "native":
         precisions = {
             k: mean_precision_at_k(ranked_sources, relevant_sets, k)
-            for k in PRECISION_THRESHOLDS
+            for k in PRECISION_TARGET_FRACTIONS
         }
     else:
         raise ValueError(f"Unknown precision framework: {framework}")
@@ -66,14 +83,15 @@ def summarize(
     print(f"=== {label} Summary ===")
     if framework == "deepeval":
         print("Precision evaluator: DeepEval (local, deterministic)")
-    for k, target in PRECISION_THRESHOLDS.items():
-        precision = precisions[k]
-        status = "PASS" if precision >= target else "FAIL"
-        print(
-            f"Precision@{k}:        {precision:.3f} "
-            f"({precision:.2%}) | target >= {target:.0%} | {status}"
+    for k, fraction in PRECISION_TARGET_FRACTIONS.items():
+        print_quality_gate(
+            f"Precision@{k}", precisions[k],
+            precision_ceiling_at_k(relevant_sets, k), fraction,
         )
-    print(f"Recall@5:           {sum(recalls) / len(recalls):.3f}")
+    print_quality_gate(
+        f"Recall@{RECALL_K}", fsum(recalls) / len(recalls),
+        recall_ceiling_at_k(relevant_sets, RECALL_K), RECALL_TARGET_FRACTION,
+    )
     print(f"MRR:                {mrr:.3f}")
     print(f"Avg unique sources: {sum(unique_counts) / len(unique_counts):.2f}")
     print(f"Avg duplicate chunks: {sum(duplicate_counts) / len(duplicate_counts):.2f}")

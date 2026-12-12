@@ -44,11 +44,35 @@ The theoretical macro-mean Precision@5 ceiling for this dataset is:
 mean(min(5, number_of_relevant_sources) / 5) = 0.536 (53.6%)
 ```
 
-The proposed 45% threshold is attainable but demanding (about 84% of the
-ceiling); it should be calibrated after a real baseline run. This ceiling
-is not an observed retrieval result. Precision@3 has a theoretical mean
-ceiling of 73.33%. Mean Recall@5 has a ceiling of approximately 98.92%
-because two questions have more than five relevant sources.
+These ceilings are theoretical, not observed retrieval results. The
+maximum mean Precision@3 is 73.33%, and maximum mean Recall@5 is about
+98.92% because two questions have more than five relevant sources.
+
+## Dataset-adjusted quality gates
+
+Freeze these project-specific minimum fractions of the attainable ceilings:
+85% for macro precision at each cutoff and 90% for macro Recall@5.
+
+| Metric | Attainable ceiling (v3) | Required fraction | Raw target (v3) |
+|---|---:|---:|---:|
+| Precision@3 | 73.33% | 85% | 62.333...% |
+| Precision@5 | 53.60% | 85% | 45.56% |
+| Recall@5 | 98.916...% | 90% | 89.025% |
+
+The precision ceiling is `sum(min(k, number_of_relevant_sources)) / (N*k)`.
+The recall ceiling is `mean(min(k, number_of_relevant_sources) / number_of_relevant_sources)`.
+The raw pass target is the corresponding ceiling multiplied by its frozen
+required fraction. Each run computes the ceiling from the same golden labels
+for every retrieval configuration. The gate applies to the dataset-level
+macro metric, not individual queries. Scores, ceilings and targets are
+displayed as rounded percentages; comparisons use unrounded values (with
+a negligible tolerance for floating-point roundoff). No target is changed
+in response to the observed retrieval results.
+
+These replace the previous fixed 60%/45% precision thresholds and introduce
+a recall gate. Results against older gates are not directly comparable as
+pass/fail decisions. Validate the chosen fractions on a separate holdout
+dataset; these are not universal production quality standards.
 
 The previous 26-query benchmark, v2 (131 labels), and v3 (138 labels) are
 different benchmark revisions. Do not attribute score differences caused by
@@ -73,8 +97,8 @@ python -m scripts.evaluate_retrieval --summary-only
 
 The three existing configurations (baseline, reranked, diversified) are
 evaluated on the same 50 queries. Each summary reports macro-mean source-level
-Precision@3 (proposed target 60%) and Precision@5 (proposed target 45%),
-with independent PASS/FAIL indicators using unrounded scores. Omitting
+Precision@3, Precision@5 and Recall@5 with dataset-adjusted targets,
+attainable ceilings and independent PASS/FAIL indicators. Omitting
 `--summary-only` also prints each query's scores and ranked results.
 These indicators are informational, not a CI exit-code gate.
 
@@ -150,7 +174,8 @@ retrieved source IDs and golden source IDs, then scores it with a custom
 `BaseMetric` for each cutoff. It counts each distinct relevant source once
 within the original top-k ranks and preserves the fixed denominator k.
 The per-query metric is descriptive; PASS/FAIL is calculated on the full
-dataset average, using the same targets as the native evaluator.
+dataset average, using the same dataset-adjusted targets as the native
+evaluator. Recall@5 uses the existing native calculation in both modes.
 
 This is not DeepEval's LLM-judged Contextual Precision metric (which measures
 ranking quality using semantic relevance). No judge model, hosted evaluation,

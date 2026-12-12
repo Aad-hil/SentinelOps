@@ -69,14 +69,31 @@ class DeepEvalRetrievalTests(unittest.TestCase):
             SourcePrecisionMetric(0)
 
     def test_summary_macro_thresholds_not_per_query_thresholds(self):
-        ranked = [["a", "b", "c"]] * 3 + [[]]
-        relevant = [{"a", "b", "c"}] * 4
+        ranked = [["a"]] * 17 + [[]] * 3
+        relevant = [{"a"}] * 20
         output = io.StringIO()
         with redirect_stdout(output):
             summarize(
-                ranked, relevant, [3, 3, 3, 0], [0] * 4, label="Test",
-                framework="deepeval", queries=["q1", "q2", "q3", "q4"],
+                ranked, relevant, [1] * 17 + [0] * 3, [0] * 20, label="Test",
+                framework="deepeval", queries=[f"q{i}" for i in range(20)],
             )
         self.assertIn("Precision evaluator: DeepEval", output.getvalue())
-        self.assertIn("Precision@5:        0.450 (45.00%) | target >= 45% | PASS",
+        self.assertIn("Precision@5:        0.170 (17.00%) | target >= 17.00% | ceiling 20.00% (85% required) | PASS",
                       output.getvalue())
+
+    def test_native_and_deepeval_summary_gate_parity(self):
+        ranked = [["a", "a", "b"], ["c"], []]
+        relevant = [{"a", "b"}, {"c"}, {"d"}]
+        summaries = []
+        for framework in ("native", "deepeval"):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                summarize(
+                    ranked, relevant, [2, 1, 0], [1, 0, 0], label="Parity",
+                    framework=framework, queries=["q1", "q2", "q3"],
+                )
+            summaries.append([
+                line for line in output.getvalue().splitlines()
+                if line.startswith(("Precision@", "Recall@"))
+            ])
+        self.assertEqual(summaries[0], summaries[1])

@@ -306,7 +306,8 @@ python -m scripts.evaluate_retrieval --framework deepeval --summary-only
 ```
 
 DeepEval is an optional local evaluation backend, using the same 50 queries
-and macro precision thresholds (60% at 3, 45% at 5). No LLM judge or DeepEval
+and source-level quality gates: 85% of attainable Precision@3/5 and 90%
+of attainable Recall@5 (v3 raw targets: 62.33%, 45.56%, 89.025%). No LLM judge or DeepEval
 account is needed. By default the benchmark uses CPU MiniLM embeddings
 (`sentence-transformers/all-MiniLM-L6-v2`), a fresh in-memory Qdrant collection
 indexed from `knowledge/`, and the existing local cross-encoder reranker.

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 
 from agents.root_cause import _causal_chain, _trigger_evidence_strength
 from graph.evidence import EvidenceItem
@@ -346,15 +346,21 @@ def test_benchmark_migration_peak_load_prefers_migration_hypothesis():
 
 
 def test_database_queue_pressure_is_not_a_background_workload_trigger():
+    earlier = datetime(2026, 9, 20, 12, 0, tzinfo=UTC)
+    later = datetime(2026, 9, 20, 12, 1, tzinfo=UTC)
     items = [
-        EvidenceItem("metric:db_queue_depth", "metric", "db_queue_depth=84"),
-        EvidenceItem("metric:db_query_latency_ms", "metric", "db_query_latency_ms=1120"),
-        EvidenceItem("log:db", "log", "primary database queue depth increasing"),
-        EvidenceItem("log:api", "log", "update request returned 5xx"),
+        EvidenceItem("metric:db_queue_depth", "metric", "db_queue_depth=84", later),
+        EvidenceItem("metric:db_query_latency_ms", "metric", "db_query_latency_ms=1120", later),
+        EvidenceItem("log:db", "log", "primary database queue depth increasing", later),
+        EvidenceItem("log:api", "log", "update request returned 5xx", later),
     ]
     assert _causal_chain("H12", items)[0] < 1.0
     assert _trigger_evidence_strength("H12", items) == 0.0
-    items.append(EvidenceItem("log:worker", "log", "background job queue growing"))
+    # A workload keyword without a timestamp may suggest a trigger, but
+    # cannot establish its place in the incident timeline.
+    unknown = EvidenceItem("log:worker", "log", "background job queue growing")
+    assert _causal_chain("H12", [*items, unknown])[0] < 1.0
+    items.append(EvidenceItem("log:worker", "log", "background job queue growing", earlier))
     assert _causal_chain("H12", items)[0] == 1.0
 
 

@@ -115,14 +115,21 @@ def _causal_chain(
     hypothesis_id: str,
     items: list[EvidenceItem],
 ) -> tuple[float, tuple[str, ...]]:
-    """Measure whether evidence supports a chronological causal chain."""
+    """Score role matches that can be placed on the observed incident timeline.
+
+    Missing timestamps and knowledge context cannot establish event order.
+    Nondecreasing time allows observations recorded at the same instant.
+    A full score indicates temporal compatibility, not proven causation.
+    """
     requirements = _CAUSAL_REQUIREMENTS[hypothesis_id]
     stages: list[list[EvidenceItem]] = []
 
     for role_index, signals in enumerate(requirements):
         matches = [
             item for item in items
-            if any(_matches_signal(item, signal) for signal in signals)
+            if item.timestamp is not None
+            and item.evidence_type not in {"knowledge", "knowledge_reference"}
+            and any(_matches_signal(item, signal) for signal in signals)
             and not (
                 role_index < 2
                 and (
@@ -136,16 +143,10 @@ def _causal_chain(
         ]
         stages.append(matches)
 
-    covered = sum(bool(stage) for stage in stages)
-    if covered == 0:
-        return 0.0, ()
-
-    ordered = True
     previous = None
     selected: list[EvidenceItem] = []
     for stage in stages:
         if not stage:
-            ordered = False
             continue
 
         if previous is None:
@@ -154,15 +155,14 @@ def _causal_chain(
             later = [item for item in stage if _timestamp_key(item) >= previous]
             candidate = min(later, key=_timestamp_key) if later else None
             if candidate is None:
-                ordered = False
                 continue
 
         selected.append(candidate)
         previous = _timestamp_key(candidate)
 
-    score = covered / len(stages)
-    if ordered and covered == len(stages):
-        score = 1.0
+    # Count the stages actually selected in chronological order, rather than
+    # the number of stages with any keyword match (which could be reversed).
+    score = len(selected) / len(stages)
 
     return round(score, 3), tuple(item.source for item in selected if item is not None)
 

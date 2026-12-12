@@ -449,6 +449,17 @@ controls and is not a runtime security enforcement mechanism.
 python -m evaluation.tool_audit --export tool_audit_results.json
 ```
 
+### Root-cause temporal consistency
+
+[Causal-order evaluation](evaluation/causal_order.md) checks that the
+root-cause scorer accepts complete, correctly ordered evidence and withholds
+full causal-chain credit for reversed, incomplete or non-observational
+timelines. The gate is 100% on 33 synthetic controls.
+
+```powershell
+python -m evaluation.causal_order --export causal_order_results.json
+```
+
 ## Benchmark provenance
 
 The benchmark contains controlled synthetic scenarios. Several scenarios are synthetic reconstructions of facts described in public GitHub availability reports; the repository explicitly labels their provenance and does not include private GitHub telemetry.

@@ -30,3 +30,29 @@ def test_failed_invocations_are_still_captured_as_selections():
     with capture_tool_calls() as next_calls:
         pass
     assert next_calls == []
+
+
+def test_detailed_capture_resolves_defaults_and_preserves_name_capture():
+    from tools.call_tracking import capture_tool_invocations
+
+    evidence = build_incident_002_evidence()
+    with capture_tool_calls() as names, capture_tool_invocations() as invocations:
+        query_metrics(evidence)
+        query_logs(evidence=evidence, level="WARN")
+    assert names == ["query_metrics", "query_logs"]
+    assert invocations[0].name == "query_metrics"
+    assert invocations[0].arguments == {
+        "evidence": evidence, "metric_name": None, "service": None,
+    }
+    assert invocations[1].arguments == {"evidence": evidence, "level": "WARN"}
+    query_metrics(evidence)
+    assert len(invocations) == 2
+
+
+def test_invalid_binding_is_recorded_and_original_exception_propagates():
+    from tools.call_tracking import capture_tool_invocations
+
+    with capture_tool_invocations() as invocations, pytest.raises(TypeError):
+        query_logs(unrecognized_argument="ERROR")
+    assert invocations[0].name == "query_logs"
+    assert invocations[0].arguments is None

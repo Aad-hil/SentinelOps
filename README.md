@@ -418,6 +418,16 @@ python -m evaluation.tool_selection --export tool_selection_results.json
 This evaluates the current deterministic routing, not autonomous LLM decisions
 or tool argument correctness.
 
+### Investigation tool arguments
+
+[Tool argument correctness](evaluation/tool_arguments.md) checks effective
+parameters of real tool calls on the same 18 offline cases. It uses a
+95% call correctness gate and 100% required argument-pattern coverage guard.
+
+```powershell
+python -m evaluation.tool_arguments --export tool_argument_results.json
+```
+
 ## Benchmark provenance
 
 The benchmark contains controlled synthetic scenarios. Several scenarios are synthetic reconstructions of facts described in public GitHub availability reports; the repository explicitly labels their provenance and does not include private GitHub telemetry.

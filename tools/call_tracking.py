@@ -1,17 +1,42 @@
 """Opt-in, invocation-level tracing of investigation tools.
 
 The collector is scoped to one execution context: it is inactive in ordinary
-runs and records tool names only, not incident payloads or tool arguments.
+runs. The basic collector records names only; detailed argument capture is
+explicitly opted into and remains in memory.
 """
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass
 from functools import wraps
-from typing import ParamSpec, TypeVar
+from inspect import signature
+from typing import Any, ParamSpec, TypeVar
 
 P = ParamSpec("P")
 R = TypeVar("R")
 _active_calls: ContextVar[list[str] | None] = ContextVar("sentinelops_tool_calls", default=None)
+
+@dataclass(frozen=True)
+class ToolInvocation:
+    name: str
+    # Bound arguments include defaults. None indicates an invalid signature.
+    arguments: dict[str, Any] | None
+
+
+_active_invocations: ContextVar[list[ToolInvocation] | None] = ContextVar(
+    "sentinelops_tool_invocations", default=None,
+)
+
+
+@contextmanager
+def capture_tool_invocations() -> Iterator[list[ToolInvocation]]:
+    """Capture argument bindings in memory, without exporting payloads."""
+    invocations: list[ToolInvocation] = []
+    token = _active_invocations.set(invocations)
+    try:
+        yield invocations
+    finally:
+        _active_invocations.reset(token)
 
 
 @contextmanager
@@ -27,11 +52,23 @@ def capture_tool_calls() -> Iterator[list[str]]:
 
 def tracked_tool(tool: Callable[P, R]) -> Callable[P, R]:
     """Record an actual invocation without changing tool behavior."""
+    tool_signature = signature(tool)
+
     @wraps(tool)
     def run(*args: P.args, **kwargs: P.kwargs) -> R:
         calls = _active_calls.get()
         if calls is not None:
             calls.append(tool.__name__)
+        invocations = _active_invocations.get()
+        if invocations is not None:
+            try:
+                bound = tool_signature.bind(*args, **kwargs)
+                bound.apply_defaults()
+                arguments = dict(bound.arguments)
+            except TypeError:
+                # Preserve the real tool's exception behavior.
+                arguments = None
+            invocations.append(ToolInvocation(tool.__name__, arguments))
         return tool(*args, **kwargs)
 
     return run

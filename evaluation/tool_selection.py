@@ -9,6 +9,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 from graph.investigation import build_investigation_graph
 from rag.retrieval import RetrievalResult
@@ -116,15 +117,21 @@ def build_cases() -> tuple[ToolSelectionCase, ...]:
     return tuple(cases)
 
 
-def evaluate_case(graph, case: ToolSelectionCase) -> ToolSelectionResult:
-    """Run the real graph and capture actual tool invocations, not a plan."""
-    initial_state = {
+def initial_state_for_case(case: ToolSelectionCase) -> dict[str, Any]:
+    """Share the same offline graph inputs between tool evaluations."""
+    initial_state: dict[str, Any] = {
         "incident_id": case.evidence.incident.incident_id,
         "incident_summary": case.evidence.incident.description,
         "evidence": case.evidence,
     }
     if case.knowledge_enabled:
         initial_state["knowledge_retriever"] = _OfflineRetriever()
+    return initial_state
+
+
+def evaluate_case(graph, case: ToolSelectionCase) -> ToolSelectionResult:
+    """Run the real graph and capture actual tool invocations, not a plan."""
+    initial_state = initial_state_for_case(case)
     with capture_tool_calls() as calls:
         graph.invoke(initial_state)
     return ToolSelectionResult(case.case_id, case.expected_tools, tuple(calls))

@@ -328,6 +328,21 @@ the reranker is therefore the main lever for the final ranking. The alternative
 model may require more CPU time and memory; its effect on this benchmark must
 be measured. The evaluator reports the selected model in its output.
 
+Optional ranking-fusion experiment (no additional model inference):
+
+```powershell
+python -m scripts.evaluate_retrieval --framework deepeval --summary-only --embedding-model sentence-transformers/all-mpnet-base-v2 --chunking-strategy document --candidate-k 20 --max-per-source 1 --reranker-model cross-encoder/ms-marco-MiniLM-L12-v2 --top-k-fusion
+```
+
+`--top-k-fusion` adds a fourth summary, using equal-weight reciprocal rank
+fusion (rank constant 60) between baseline and diversified top-five rankings.
+It reorders only the five diversified results, never introduces a new chunk,
+and gives no baseline contribution to a chunk absent from baseline top five.
+Consequently Precision@5, Recall@5 and diversity remain unchanged relative
+to the diversified results, while Precision@3 and MRR may improve or regress.
+This is an evaluation-only experiment, not a production default; use an
+independent holdout to validate the selected ranking policy.
+
 For comparison with the original Bedrock-backed index, explicitly select
 `--embedding-backend bedrock` (requires the existing Qdrant collection and
 valid AWS credentials; embedding calls may incur charges).

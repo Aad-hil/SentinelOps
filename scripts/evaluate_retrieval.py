@@ -6,6 +6,7 @@ import argparse
 import json
 import sys
 from collections.abc import Sequence
+from dataclasses import replace
 from math import fsum
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -34,6 +35,7 @@ CASES_PATH = PROJECT_ROOT / "evaluation" / "retrieval_cases.json"
 PRECISION_TARGET_FRACTIONS = {3: 0.85, 5: 0.85}
 RECALL_K = 5
 RECALL_TARGET_FRACTION = 0.90
+RRF_RANK_CONSTANT = 60
 
 
 def print_quality_gate(label: str, score: float, ceiling: float, fraction: float) -> None:
@@ -182,6 +184,35 @@ def rank_configurations(
     )
 
 
+def fuse_top_k(
+    baseline: Sequence[RetrievalResult],
+    diversified: Sequence[RetrievalResult],
+) -> list[RetrievalResult]:
+    """Apply equal-weight RRF within the diversified top-k candidate set.
+
+    Only the original top-k lists contribute ranks. A chunk absent from the
+    baseline contributes zero on that leg. Keeping the diversified set fixed
+    preserves source coverage and duplicate counts; ties retain reranked order.
+    """
+    baseline_ranks = {
+        (result.source, result.chunk_id): rank
+        for rank, result in enumerate(baseline, start=1)
+    }
+    fused = []
+    for rank, result in enumerate(diversified, start=1):
+        score = 1 / (RRF_RANK_CONSTANT + rank)
+        baseline_rank = baseline_ranks.get((result.source, result.chunk_id))
+        if baseline_rank is not None:
+            score += 1 / (RRF_RANK_CONSTANT + baseline_rank)
+        fused.append(
+            replace(
+                result, score=score,
+                metadata={**result.metadata, "fusion_score": score},
+            )
+        )
+    return sorted(fused, key=lambda result: result.score, reverse=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -222,6 +253,10 @@ def main() -> None:
     parser.add_argument(
         "--max-per-source", type=int, default=2,
         help="Maximum chunks per document in diversified results (default: 2).",
+    )
+    parser.add_argument(
+        "--top-k-fusion", action="store_true",
+        help="Also evaluate constrained reciprocal rank fusion within the diversified top five.",
     )
     args = parser.parse_args()
     if args.embedding_backend != "local" and args.embedding_model is not None:
@@ -268,6 +303,7 @@ def main() -> None:
     baseline_sources: list[list[str]] = []
     reranked_sources: list[list[str]] = []
     diversified_sources: list[list[str]] = []
+    fused_sources: list[list[str]] = []
     relevant_sets: list[set[str]] = []
     baseline_unique: list[int] = []
     reranked_unique: list[int] = []
@@ -299,6 +335,10 @@ def main() -> None:
         baseline_sources.append(baseline_source_list)
         reranked_sources.append(reranked_source_list)
         diversified_sources.append(diversified_source_list)
+        if args.top_k_fusion:
+            fused = fuse_top_k(baseline, diversified)
+            fused_source_list = [result.source for result in fused]
+            fused_sources.append(fused_source_list)
         relevant_sets.append(relevant)
 
         baseline_unique.append(unique_source_count(baseline_source_list, top_k))
@@ -335,6 +375,13 @@ def main() -> None:
             print_results("Baseline", baseline, relevant)
             print_results("Reranked", reranked, relevant)
             print_results("Reranked + diversified", diversified, relevant)
+            if args.top_k_fusion:
+                print(
+                    "  Constrained RRF: "
+                    f"Precision@3={precision_at_k(fused_source_list, relevant, 3):.3f} | "
+                    f"Precision@5={precision_at_k(fused_source_list, relevant, 5):.3f}"
+                )
+                print_results("Reranked + diversified + constrained RRF", fused, relevant)
             print()
 
     summarize(
@@ -366,6 +413,17 @@ def main() -> None:
         framework=args.framework,
         queries=queries,
     )
+    if args.top_k_fusion:
+        print()
+        summarize(
+            fused_sources,
+            relevant_sets,
+            diversified_unique,
+            diversified_duplicates,
+            label="Reranked + diversified + constrained RRF",
+            framework=args.framework,
+            queries=queries,
+        )
 
 
 if __name__ == "__main__":

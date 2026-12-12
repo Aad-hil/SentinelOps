@@ -17,10 +17,12 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from evaluation.retrieval_metrics import (
     duplicate_source_count,
+    mean_ndcg_at_k,
     mean_precision_at_k,
     mean_reciprocal_rank,
     mean_returned_precision,
     meets_ceiling_target,
+    ndcg_at_k,
     precision_at_k,
     precision_ceiling_at_k,
     recall_at_k,
@@ -38,6 +40,9 @@ HOLDOUT_CASES_PATH = PROJECT_ROOT / "evaluation" / "retrieval_holdout_cases.json
 PRECISION_TARGET_FRACTIONS = {3: 0.85, 5: 0.85}
 RECALL_K = 5
 RECALL_TARGET_FRACTION = 0.90
+RANKING_K = 5
+MRR_TARGET = 0.90
+NDCG_TARGET = 0.85
 RRF_RANK_CONSTANT = 60
 
 
@@ -50,6 +55,12 @@ def print_quality_gate(label: str, score: float, ceiling: float, fraction: float
         f"target >= {target:.2%} | ceiling {ceiling:.2%} "
         f"({fraction:.0%} required) | {status}"
     )
+
+
+def print_ranking_gate(label: str, score: float, target: float) -> None:
+    """Report normalized ranking metrics with fixed project targets."""
+    status = "PASS" if meets_ceiling_target(score, 1.0, target) else "FAIL"
+    print(f"{label + ':':<20}{score:.3f} | target >= {target:.3f} | {status}")
 
 
 def summarize(
@@ -66,7 +77,10 @@ def summarize(
         recall_at_k(sources, relevant, RECALL_K)
         for sources, relevant in zip(ranked_sources, relevant_sets, strict=True)
     ]
-    mrr = mean_reciprocal_rank(ranked_sources, relevant_sets)
+    mrr = mean_reciprocal_rank(
+        [sources[:RANKING_K] for sources in ranked_sources], relevant_sets
+    )
+    ndcg = mean_ndcg_at_k(ranked_sources, relevant_sets, RANKING_K)
     regressions = sum(recall < 1.0 for recall in recalls)
 
     if framework == "deepeval":
@@ -97,7 +111,8 @@ def summarize(
         f"Recall@{RECALL_K}", fsum(recalls) / len(recalls),
         recall_ceiling_at_k(relevant_sets, RECALL_K), RECALL_TARGET_FRACTION,
     )
-    print(f"MRR:                {mrr:.3f}")
+    print_ranking_gate(f"MRR@{RANKING_K}", mrr, MRR_TARGET)
+    print_ranking_gate(f"NDCG@{RANKING_K}", ndcg, NDCG_TARGET)
     print(f"Avg unique sources: {sum(unique_counts) / len(unique_counts):.2f}")
     print(f"Avg duplicate chunks: {sum(duplicate_counts) / len(duplicate_counts):.2f}")
     print(f"Queries below full recall: {regressions}/{len(recalls)}")
@@ -446,7 +461,11 @@ def main() -> None:
             ):
                 p3 = precision_at_k(sources, relevant, 3)
                 p5 = precision_at_k(sources, relevant, 5)
-                print(f"  {label}: Precision@3={p3:.3f} | Precision@5={p5:.3f}")
+                ndcg = ndcg_at_k(sources, relevant, RANKING_K)
+                print(
+                    f"  {label}: Precision@3={p3:.3f} | Precision@5={p5:.3f} | "
+                    f"NDCG@{RANKING_K}={ndcg:.3f}"
+                )
             print_results("Baseline", baseline, relevant)
             print_results("Reranked", reranked, relevant)
             print_results("Reranked + diversified", diversified, relevant)
@@ -454,7 +473,8 @@ def main() -> None:
                 print(
                     "  Constrained RRF: "
                     f"Precision@3={precision_at_k(fused_source_list, relevant, 3):.3f} | "
-                    f"Precision@5={precision_at_k(fused_source_list, relevant, 5):.3f}"
+                    f"Precision@5={precision_at_k(fused_source_list, relevant, 5):.3f} | "
+                    f"NDCG@{RANKING_K}={ndcg_at_k(fused_source_list, relevant, RANKING_K):.3f}"
                 )
                 print_results("Reranked + diversified + constrained RRF", fused, relevant)
             for threshold, filtered in adaptive_results.items():
@@ -463,7 +483,8 @@ def main() -> None:
                     f"  Adaptive (min score={threshold:g}): "
                     f"returned={len(sources)} | "
                     f"precision={returned_precision(sources, relevant):.3f} | "
-                    f"recall={recall_at_k(sources, relevant, top_k):.3f}"
+                    f"recall={recall_at_k(sources, relevant, top_k):.3f} | "
+                    f"NDCG@{RANKING_K}={ndcg_at_k(sources, relevant, RANKING_K):.3f}"
                 )
                 print_results("Adaptive (raw rerank scores)", filtered, relevant,
                               score_key="rerank_score")

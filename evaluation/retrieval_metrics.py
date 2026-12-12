@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from math import fsum, isclose
+from math import fsum, isclose, log2
 
 
 def precision_at_k(
@@ -130,6 +130,41 @@ def mean_reciprocal_rank(
                 break
         reciprocal_ranks.append(reciprocal_rank)
     return sum(reciprocal_ranks) / len(reciprocal_ranks)
+
+
+def ndcg_at_k(
+    retrieved_sources: Sequence[str], relevant_sources: set[str], k: int,
+) -> float:
+    """Binary source-level nDCG; repeated relevant sources earn gain only once."""
+    if k <= 0:
+        raise ValueError("k must be greater than zero")
+    if not relevant_sources:
+        raise ValueError("relevant_sources cannot be empty")
+    seen: set[str] = set()
+    gains: list[float] = []
+    for rank, source in enumerate(retrieved_sources[:k], start=1):
+        if source in relevant_sources and source not in seen:
+            gains.append(1 / log2(rank + 1))
+            seen.add(source)
+    ideal = fsum(
+        1 / log2(rank + 1)
+        for rank in range(1, min(k, len(relevant_sources)) + 1)
+    )
+    return fsum(gains) / ideal
+
+
+def mean_ndcg_at_k(
+    ranked_sources: Sequence[Sequence[str]], relevant_sets: Sequence[set[str]], k: int,
+) -> float:
+    """Macro-average normalized discounted cumulative gain across queries."""
+    if k <= 0:
+        raise ValueError("k must be greater than zero")
+    if not ranked_sources or len(ranked_sources) != len(relevant_sets):
+        raise ValueError("Expected equal nonempty ranked and relevant query lists.")
+    return fsum(
+        ndcg_at_k(results, relevant, k)
+        for results, relevant in zip(ranked_sources, relevant_sets, strict=True)
+    ) / len(ranked_sources)
 
 
 def unique_source_count(retrieved_sources: Sequence[str], k: int) -> int:

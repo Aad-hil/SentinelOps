@@ -312,6 +312,10 @@ account is needed. By default the benchmark uses CPU MiniLM embeddings
 (`sentence-transformers/all-MiniLM-L6-v2`), a fresh in-memory Qdrant collection
 indexed from `knowledge/`, and the existing local cross-encoder reranker.
 No AWS credentials, paid inference, or Qdrant server is required.
+Ranking-quality gates use native deterministic metrics: MRR@5 >= 0.900
+and binary source-level NDCG@5 >= 0.850. These normalized metrics have a
+theoretical ceiling of 1.0. MRR rewards the first relevant source; NDCG
+rewards all distinct relevant sources with larger contributions near the top.
 Other metrics retain their native implementation. Production retrieval is unchanged.
 
 To compare an alternative local cross-encoder with the default MiniLM reranker,

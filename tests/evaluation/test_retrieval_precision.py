@@ -4,23 +4,67 @@ import io
 import json
 import unittest
 from contextlib import redirect_stdout
+from math import log2
 from pathlib import Path
 
 from evaluation.retrieval_metrics import (
+    mean_ndcg_at_k,
     mean_precision_at_k,
     mean_returned_precision,
     meets_ceiling_target,
+    ndcg_at_k,
     precision_at_k,
     precision_ceiling_at_k,
     recall_ceiling_at_k,
     returned_precision,
 )
-from scripts.evaluate_retrieval import summarize
+from scripts.evaluate_retrieval import print_ranking_gate, summarize
 
 DATASET = Path(__file__).resolve().parents[2] / "evaluation" / "retrieval_cases.json"
 
 
 class RetrievalPrecisionTests(unittest.TestCase):
+    def test_ndcg_rewards_earlier_relevant_sources(self):
+        relevant = {"a", "b"}
+        self.assertEqual(ndcg_at_k(["b", "a", "x"], relevant, 5), 1.0)
+        self.assertAlmostEqual(
+            ndcg_at_k(["a", "x", "b"], relevant, 5),
+            (1 + 1 / log2(4)) / (1 + 1 / log2(3)),
+        )
+        self.assertAlmostEqual(
+            ndcg_at_k(["x", "b", "a"], relevant, 5),
+            (1 / log2(3) + 1 / log2(4)) / (1 + 1 / log2(3)),
+        )
+        self.assertEqual(ndcg_at_k(["x", "y"], relevant, 5), 0.0)
+        self.assertEqual(ndcg_at_k([], relevant, 5), 0.0)
+
+    def test_ndcg_penalizes_duplicates_missing_results_and_beyond_cutoff(self):
+        relevant = {"a", "b"}
+        ideal = 1 + 1 / log2(3)
+        self.assertAlmostEqual(ndcg_at_k(["a", "a"], relevant, 5), 1 / ideal)
+        self.assertAlmostEqual(ndcg_at_k(["a"], relevant, 5), 1 / ideal)
+        self.assertEqual(ndcg_at_k(["x", "x", "a"], relevant, 2), 0.0)
+        self.assertEqual(ndcg_at_k(["a", "b"], {"a", "b", "c"}, 2), 1.0)
+        self.assertEqual(mean_ndcg_at_k([["a"], []], [{"a"}, {"b"}], 5), 0.5)
+
+    def test_ndcg_invalid_inputs(self):
+        with self.assertRaises(ValueError):
+            ndcg_at_k(["a"], {"a"}, 0)
+        with self.assertRaises(ValueError):
+            ndcg_at_k(["a"], set(), 5)
+        with self.assertRaises(ValueError):
+            mean_ndcg_at_k([], [], 5)
+        with self.assertRaises(ValueError):
+            mean_ndcg_at_k([["a"]], [], 5)
+
+    def test_ranking_gate_checks_unrounded_scores(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            print_ranking_gate("NDCG@5", 0.85, 0.85)
+            print_ranking_gate("NDCG@5", 0.84999, 0.85)
+        self.assertIn("0.850 | target >= 0.850 | PASS", output.getvalue())
+        self.assertIn("0.850 | target >= 0.850 | FAIL", output.getvalue())
+
     def test_actual_count_precision_keeps_empty_queries_and_penalizes_duplicates(self):
         self.assertEqual(returned_precision(["a", "b"], {"a", "b"}), 1.0)
         self.assertEqual(returned_precision(["a", "a"], {"a"}), 0.5)
@@ -105,6 +149,8 @@ class RetrievalPrecisionTests(unittest.TestCase):
         self.assertIn("Precision@3:        0.733 (73.33%) | target >= 62.33% | ceiling 73.33% (85% required) | PASS", report)
         self.assertIn("Precision@5:        0.440 (44.00%) | target >= 37.40% | ceiling 44.00% (85% required) | PASS", report)
         self.assertIn("Recall@5:           1.000 (100.00%) | target >= 90.00% | ceiling 100.00% (90% required) | PASS", report)
+        self.assertIn("MRR@5:              1.000 | target >= 0.900 | PASS", report)
+        self.assertIn("NDCG@5:             1.000 | target >= 0.850 | PASS", report)
 
     def test_summary_exact_precision_boundaries_and_recall_fail(self):
         ranked = [["a"]] * 17 + [[]] * 3
@@ -116,6 +162,8 @@ class RetrievalPrecisionTests(unittest.TestCase):
         self.assertIn("Precision@3:        0.283 (28.33%) | target >= 28.33% | ceiling 33.33% (85% required) | PASS", report)
         self.assertIn("Precision@5:        0.170 (17.00%) | target >= 17.00% | ceiling 20.00% (85% required) | PASS", report)
         self.assertIn("Recall@5:           0.850 (85.00%) | target >= 90.00% | ceiling 100.00% (90% required) | FAIL", report)
+        self.assertIn("MRR@5:              0.850 | target >= 0.900 | FAIL", report)
+        self.assertIn("NDCG@5:             0.850 | target >= 0.850 | PASS", report)
 
     def test_summary_exact_recall_boundary(self):
         ranked = [["a"]] * 18 + [[]] * 2

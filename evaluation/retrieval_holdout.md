@@ -59,6 +59,11 @@ Report actual-count macro/micro precision, average result count, MRR and empty
 retrievals alongside the gates. Do not lower thresholds based on the observed
 holdout scores.
 
+After the initial holdout experiment, the evaluator added MRR@5 >= 0.90
+and NDCG@5 >= 0.85 as additional project-specific ranking-quality checks.
+These are supplemental diagnostics for subsequent runs, not a retrospective
+change to the original three-gate holdout decision.
+
 ## Run
 
 ```powershell

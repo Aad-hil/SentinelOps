@@ -74,6 +74,20 @@ a recall gate. Results against older gates are not directly comparable as
 pass/fail decisions. Validate the chosen fractions on a separate holdout
 dataset; these are not universal production quality standards.
 
+### Ranking-quality gates
+
+- MRR@5: at least 0.90 (mean reciprocal rank of the first relevant source
+  within the first five results; zero if none appears).
+- NDCG@5: at least 0.85. For rank r, the binary gain of a distinct relevant
+  source is `1/log2(r+1)`; a repeated source, nonrelevant source or missing
+  result contributes zero. Divide by the ideal discounted gain of the first
+  `min(5, number_of_relevant_sources)` ranks and average across queries.
+
+Both metrics are normalized to an attainable ceiling of 1.0 (all cases here
+are answerable). These are project-specific thresholds, not universal
+standards. They supplement the existing precision and recall gates and
+are computed locally, independently of the DeepEval precision backend.
+
 The previous 26-query benchmark, v2 (131 labels), and v3 (138 labels) are
 different benchmark revisions. Do not attribute score differences caused by
 label changes to retrieval improvements. Establish a fresh v3 baseline.
@@ -151,7 +165,7 @@ Optionally increase `--candidate-k` (e.g. 20) to explore the impact of candidate
 pool size. Change one setting at a time and keep the relevance labels and
 thresholds fixed. A one-chunk-per-source cap can improve source coverage
 but may omit useful additional evidence from a relevant document.
-The benchmark still reports its existing recall and MRR metrics. To reproduce the original Bedrock-backed setup, add
+The benchmark also reports recall, MRR@5 and NDCG@5. To reproduce the original Bedrock-backed setup, add
 `--embedding-backend bedrock`. That mode requires valid AWS credentials and
 the existing Qdrant collection and may incur embedding charges. The local
 mode uses a different embedding model, so report its results as a separate
@@ -180,7 +194,7 @@ evaluator. Recall@5 uses the existing native calculation in both modes.
 This is not DeepEval's LLM-judged Contextual Precision metric (which measures
 ranking quality using semantic relevance). No judge model, hosted evaluation,
 or additional retrieval calls are introduced. Telemetry is opted out.
-Recall, MRR and diversity remain native metrics.
+Recall, MRR, NDCG and diversity remain native metrics.
 The offline integration tests use synthetic rankings and the dataset's
 theoretical ceiling, not measured retrieval performance.
 

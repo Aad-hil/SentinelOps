@@ -18,10 +18,12 @@ from evaluation.faithfulness import (
     calibration_cases,
     check_judge,
     collect_cases,
+    compact_observations,
     format_report,
     judge_case,
     main,
     make_metric_factory,
+    make_observed_evidence_metric,
 )
 
 
@@ -189,29 +191,48 @@ def test_local_metric_factory_enables_strict_unsupported_claim_handling():
     pytest.importorskip("deepeval")
     with (
         patch("deepeval.models.OllamaModel") as model,
-        patch("deepeval.metrics.FaithfulnessMetric") as metric,
+        patch("evaluation.faithfulness.make_observed_evidence_metric") as metric,
     ):
         factory = make_metric_factory("qwen2.5:7b")
         factory()
     model.assert_called_once_with(
         model="qwen2.5:7b", base_url="http://127.0.0.1:11434",
-        temperature=0.0, generation_kwargs={"num_ctx": 8192},
+        temperature=0.0, generation_kwargs={"num_ctx": 8192, "num_predict": 512},
     )
-    template = metric.call_args.kwargs["evaluation_template"]
-    metric.assert_called_once_with(
-        model=model.return_value, eval_mode="llm", threshold=0.9,
-        async_mode=False, include_reason=True, penalize_ambiguous_claims=True,
-        evaluation_template=template,
-    )
+    metric.assert_called_once_with(model.return_value)
+    template = build_evaluation_template()
     assert "NOT sufficient for yes" in template.generate_verdicts(["claim"], "observation")
+
+
+def test_compact_observations_preserves_all_measurements_and_other_evidence():
+    def record(name, time, value):
+        return f"[metric] metric:{name}:{time} | time={time} | {name}={value}"
+
+    time_a = "2025-01-09T01:26:00+00:00"
+    time_b = "2025-01-09T01:33:00+00:00"
+    records = [
+        record("db_cpu", time_a, "52"),
+        record("db_cpu", time_b, "99"),
+        record("db_cpu", time_b, "98"),  # preserve contradictory observations
+        record("latency_ms", time_a, "4.2e1"),
+        "database saturation warning logged",
+        record("db_cpu", time_a, "unknown"),
+        f"[metric] metric:db_cpu:{time_a} | time={time_b} | db_cpu=12",
+    ]
+    compact = compact_observations(records)
+    assert compact == [
+        *records[4:],
+        f"[metric series] metric:db_cpu | timestamp=value | {time_a}=52; {time_b}=99; {time_b}=98",
+        f"[metric series] metric:latency_ms | timestamp=value | {time_a}=4.2e1",
+    ]
+    assert len("\n".join(compact)) < len("\n".join(records))
 
 
 def test_actual_deepeval_metric_with_stubbed_structured_judge():
     pytest.importorskip("deepeval")
-    from deepeval.metrics import FaithfulnessMetric
     from deepeval.models import DeepEvalBaseLLM
 
-    prompts = {}
+    prompts = []
 
     class StubJudge(DeepEvalBaseLLM):
         def load_model(self):
@@ -221,15 +242,13 @@ def test_actual_deepeval_metric_with_stubbed_structured_judge():
             return "offline-stub"
 
         def generate(self, prompt, schema=None):
-            prompts[schema.__name__] = prompt
+            prompts.append((schema.__name__, prompt))
             payloads = {
-                "Truths": {"truths": ["Deployment recorded.", "CPU reading was 95 percent."]},
                 "Claims": {"claims": ["CPU was 95 percent.", "Deployment caused high CPU."]},
                 "Verdicts": {"verdicts": [
                     {"verdict": "yes"},
                     {"verdict": "borderline", "reason": "No causal evidence."},
                 ]},
-                "FaithfulnessScoreReason": {"reason": "Only one claim is supported."},
             }
             return schema.model_validate(payloads[schema.__name__])
 
@@ -240,25 +259,27 @@ def test_actual_deepeval_metric_with_stubbed_structured_judge():
         example_case(evidence=("Deployment recorded.", "CPU reading: 95 percent.")),
         statement="CPU was 95 percent. Deployment caused high CPU.",
     )
-    result = judge_case(
-        case,
-        lambda: FaithfulnessMetric(
-            model=StubJudge("offline-stub"), eval_mode="llm", async_mode=False,
-            penalize_ambiguous_claims=True,
-            evaluation_template=build_evaluation_template(),
-        ),
-    )
+    metric = make_observed_evidence_metric(StubJudge("offline-stub"))
+    assert metric.eval_mode == "llm"
+    assert metric.threshold == 0.9
+    assert metric.penalize_ambiguous_claims is True
+    assert metric.include_reason is False
+    assert metric.async_mode is False
+    result = judge_case(case, lambda: metric)
     assert result.score == 0.5
     assert result.unsupported_count == 1
     assert result.claims[1].verdict == "borderline"
-    assert "CPU reading: 95 percent." in prompts["Truths"]
-    assert "not proof of causation" in prompts["Truths"]
-    assert "Keep a causal relationship as an explicit claim" in prompts["Claims"]
-    assert case.statement in prompts["Claims"]
-    assert "Deployment caused high CPU." in prompts["Verdicts"]
-    assert "NOT sufficient for yes" in prompts["Verdicts"]
-    assert "controlled intervention" in prompts["Verdicts"]
-    assert "No causal evidence." in prompts["FaithfulnessScoreReason"]
+    assert result.claims[1].reason == "No causal evidence."
+    assert result.reason == "1/2 claims fully supported by observed evidence."
+    assert [name for name, _ in prompts] == ["Claims", "Verdicts"]
+    prompt_map = dict(prompts)
+    assert "Keep a causal relationship as an explicit claim" in prompt_map["Claims"]
+    assert case.statement in prompt_map["Claims"]
+    assert "Deployment caused high CPU." in prompt_map["Verdicts"]
+    assert "NOT sufficient for yes" in prompt_map["Verdicts"]
+    assert "controlled intervention" in prompt_map["Verdicts"]
+    for observation in case.evidence:
+        assert observation in prompt_map["Verdicts"]
 
 
 def test_cli_selected_export_records_evidence_and_failed_gate(tmp_path, capsys):
@@ -281,6 +302,8 @@ def test_cli_selected_export_records_evidence_and_failed_gate(tmp_path, capsys):
     payload = json.loads(output.read_text(encoding="utf-8"))
     assert not payload["passed"]
     assert payload["scope"] == "selected"
+    assert payload["judge_strategy"] == "recorded-evidence-2-stage"
+    assert payload["max_output_tokens"] == 512
     assert payload["results"][0]["case"]["evidence"] == list(case.evidence)
 
 
@@ -303,3 +326,8 @@ def test_faithfulness_receives_incident_002_database_observations():
     assert "db_queue_depth=84" in context
     assert "database workload saturation detected" in context
     assert "rollback initiated" in context
+    compact = "\n".join(compact_observations(case.evidence))
+    assert "metric:db_primary_cpu_percent" in compact
+    assert "2025-01-09T01:33:00+00:00=99" in compact
+    assert "database workload saturation detected" in compact
+    assert len(compact) < len(context)

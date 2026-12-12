@@ -36,9 +36,23 @@ receive credit. The metric extracts factual claims, checks them against
 the observed evidence, and returns the proportion supported. We validate
 that its score matches the extracted yes/no/borderline verdicts.
 Incident-specific judge prompts preserve the original causal relationship and
-certainty during claim extraction, forbid inferring causes during observation
-extraction, and require affirmative evidence for a supported verdict.
+certainty during claim extraction and require affirmative evidence for a
+supported verdict.
 Temporal sequence, correlation and a lack of contradictions are insufficient.
+
+### CPU-friendly evaluation
+
+The evaluator uses two local inference calls per case (claim extraction and
+claim verdicts), rather than asking the LLM to reproduce all observations and
+then generate a separate score explanation. The recorded observations are
+passed directly to DeepEval's verdict step; repetitive metric series are
+losslessly grouped with every original timestamp and value retained. The JSON
+export includes the original uncompressed observations. Per-claim reasons are
+kept, and the aggregate reason is computed without another model call. Ollama
+outputs are capped at 512 tokens per call; malformed/truncated responses cannot
+pass. These changes reduce inference work, not the acceptance criteria.
+The pinned DeepEval integration test checks that only the two required model
+calls occur.
 
 | Metric | Gate |
 |---|---|
@@ -76,7 +90,9 @@ ollama pull qwen2.5:7b
 The judge requires a one-time model download (approximately 4.7 GB) and
 local inference resources. No OpenAI, AWS, or external judging account is
 required. A weaker or different model may produce different judgments;
-record its name and require the same calibration controls.
+record its name and require the same calibration controls. If CPU inference
+remains too slow, try a smaller local judge with `--judge-model qwen2.5:3b`
+after pulling it; do not use its benchmark scores if calibration fails.
 
 ## Run
 

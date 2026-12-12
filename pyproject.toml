@@ -35,7 +35,7 @@ faithfulness = ["deepeval==4.3.7", "ollama>=0.4,<1"]
 dev = [
     "pytest>=8.0",
     "pytest-cov>=6.0",
-    "ruff>=0.8",
+    "ruff>=0.16.8",
 ]
 
 [tool.setuptools.packages.find]

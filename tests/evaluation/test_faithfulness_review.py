@@ -86,6 +86,6 @@ def test_bundled_preliminary_review_matches_all_live_benchmark_cases():
     assert len(results) == 15
     assert review["review_status"] == "assistant-reviewed"
     assert {case.incident_id for case in cases} == {entry["incident_id"] for entry in review["cases"]}
-    assert sum(len(result.claims) for result in results) == 34
-    assert sum(result.unsupported_count for result in results) == 6
-    assert not format_report(results)[1]
+    assert sum(len(result.claims) for result in results) == 33
+    assert sum(result.unsupported_count for result in results) == 0
+    assert format_report(results)[1]

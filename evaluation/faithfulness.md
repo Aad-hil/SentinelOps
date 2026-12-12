@@ -137,9 +137,9 @@ Ollama, DeepEval or external API calls:
 python -m evaluation.faithfulness_review --export faithfulness_review_results.json
 ```
 
-`evaluation/faithfulness_review.json` contains an **initial ChatGPT-assisted
-review**, not independent human gold labels and not a calibrated DeepEval
-result. It records 34 atomic claims across 15 incidents, with exact observation
+`evaluation/faithfulness_review.json` contains a **follow-up ChatGPT-assisted
+development review**, not independent human gold labels and not a calibrated DeepEval
+result. It records 33 atomic claims across 15 incidents, with exact observation
 references and rationales. The review judges tentative statements at their
 stated certainty: affirmative case-specific support for the trigger, effect
 and proposed linkage is required. A guess with no affirmative evidence remains
@@ -147,6 +147,18 @@ borderline; a disjunction can be supported by a documented alternative, not by
 inventing evidence for all alternatives. A definite causal statement still
 requires affirmative evidence of causation. Neither a supported candidate nor
 a high confidence score establishes real-world causality.
+
+Development comparison: the initial review (commit `3dbe365`) scored 28/34
+supported claims, macro 0.861, and six unsupported claims. The follow-up
+review of revised candidate statements scores 33/33 supported claims,
+macro 1.000, and zero unsupported claims. This is a same-benchmark,
+assistant-reviewed result after addressing the identified failure modes,
+not independent evidence of generalization. No benchmark observations,
+gold incident labels, or scoring gates were changed. Candidate statements
+avoid inferring timeouts from ERROR spans, peak workload from latency,
+query amplification from query duration, or stale data from replication
+lag alone. Automated judge calibration and independent review remain
+pending.
 
 The scorer validates the current investigation output and evidence against the
 reviewed snapshot fingerprint, and validates every evidence reference. It

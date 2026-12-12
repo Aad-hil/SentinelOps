@@ -45,19 +45,19 @@ _HYPOTHESES = (
      ("connection", "pool", "capacity", "connection_utilization", "connection_errors")),
     ("H5", "A database query regression or slow query may have caused lock contention, resource pressure, or unusually slow queries.",
      ("query", "lock", "contention", "query_latency", "slow")),
-    ("H6", "A schema or database migration may have overlapped with peak query workload and contributed to database resource contention and connection saturation.",
+    ("H6", "A schema or database migration may have contributed to database resource contention and connection saturation.",
      ("schema", "migration", "alter", "contention")),
     ("H7", "A database primary failure, version/configuration issue, or unstable failover may have contributed to service disruption.",
      ("primary", "failover", "crash", "health")),
     ("H8", "A database migration or configuration, version, or permission regression may have caused database insert/write operations to fail.",
      ("permission", "permissions", "configuration", "version", "insert")),
-    ("H9", "A new API data shape may have caused an expensive database write transaction and query/resource pressure, contributing to latency and timeouts.",
+    ("H9", "A new API data shape may have caused an expensive database write transaction and query/resource pressure, contributing to latency and request failures.",
      ("write", "transaction", "expensive", "write_latency", "timeout")),
-    ("H10", "High request volume may have amplified database queries, contributing to database replication lag and stale or unavailable replica data.",
+    ("H10", "High request volume may have contributed to database replication lag.",
      ("replication", "lag", "replica")),
-    ("H11", "An infrastructure or data-store upgrade may have introduced resource contention, degraded database queries, and contributed to dependent timeouts.",
+    ("H11", "An infrastructure or data-store upgrade may have introduced resource contention, degraded database queries, and contributed to dependent request failures.",
      ("upgrade", "data-store", "resource_contention", "version")),
-    ("H12", "An inefficient database query triggered by API or background workload may have contributed to queue or webhook backlog and latency.",
+    ("H12", "API or background workload may have contributed to elevated database query latency and queue or webhook backlog.",
      ("queue", "background", "webhook", "backlog", "inefficient")),
 )
 
@@ -370,6 +370,64 @@ def _incident_context_trigger_strength(
     return min(1.0, matched / 2.0)
 
 
+def _observed_change(items: list[EvidenceItem], observation: str) -> bool:
+    """Match an explicit deployment field, never a runbook or incident narrative."""
+    return any(
+        item.agent == "deployment"
+        and item.evidence_type == "deployment_change"
+        and item.observation.strip().lower() == observation
+        for item in items
+    )
+
+
+def _metric_rose(items: list[EvidenceItem], name: str) -> bool:
+    """Check measured growth, rather than inferring it from a metric's name."""
+    points: list[tuple[datetime, float]] = []
+    for item in items:
+        if item.agent != "telemetry" or item.evidence_type != "metric" or item.timestamp is None:
+            continue
+        key, _, raw_value = item.observation.partition("=")
+        if key != name:
+            continue
+        try:
+            points.append((_timestamp_key(item), float(raw_value)))
+        except ValueError:
+            continue
+    points.sort()
+    return bool(points) and any(
+        timestamp > points[0][0] and value > points[0][1]
+        for timestamp, value in points[1:]
+    )
+
+
+def _grounded_statement(
+    hypothesis_id: str, statement: str, items: list[EvidenceItem],
+) -> str:
+    """Avoid unobserved mechanisms; add specificity only from recorded facts.
+
+    This is a presentation step, not a new ranking signal or causal proof.
+    An ERROR trace does not identify a timeout, and increased query latency
+    does not measure query amplification, query-plan efficiency or replica
+    freshness.
+    """
+    if hypothesis_id == "H6" and _observed_change(items, "traffic_window=peak") and (
+        _observed_change(items, "migration=active")
+        or (
+            _observed_change(items, "operation=schema migration")
+            and _observed_change(items, "status=in progress")
+        )
+    ):
+        return (
+            "A schema or database migration may have overlapped with peak traffic "
+            "and contributed to database resource contention and connection saturation."
+        )
+    if hypothesis_id == "H10" and _metric_rose(items, "db_query_latency_ms"):
+        return statement + " Database query latency also increased."
+    if hypothesis_id == "H12" and _observed_change(items, "api_pattern=poorly optimized call"):
+        return statement + " A poorly optimized API call was recorded."
+    return statement
+
+
 def generate_hypotheses(state: InvestigationState) -> list[Hypothesis]:
     """Generate competing causal hypotheses from observed evidence only."""
     items = list(state.get("evidence_items", []))
@@ -420,7 +478,7 @@ def generate_hypotheses(state: InvestigationState) -> list[Hypothesis]:
         hypotheses.append(
             Hypothesis(
                 hypothesis_id=hypothesis_id,
-                statement=f"Candidate explanation: {statement}",
+                statement=f"Candidate explanation: {_grounded_statement(hypothesis_id, statement, items)}",
                 supporting_evidence=supporting_sources,
                 contradicting_evidence=tuple(item.source for item in contradictions),
                 confidence=round(confidence, 3),

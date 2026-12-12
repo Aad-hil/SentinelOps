@@ -366,3 +366,51 @@ def test_hypotheses_do_not_present_candidates_as_confirmed_causes():
         assert "may have" in hypothesis.statement
     assert state["adjudication"].hypothesis_id == "H1"
     assert state["investigation_status"] == "awaiting_human_approval"
+
+
+def test_migration_statement_distinguishes_observed_peak_traffic_from_latency():
+    from simulator.benchmark import build_benchmark_incident
+
+    graph = build_investigation_graph()
+    no_volume = graph.invoke({"evidence": build_benchmark_incident("INC-005")})
+    peak_volume = graph.invoke({"evidence": build_benchmark_incident("INC-015")})
+    assert no_volume["hypotheses"][0].hypothesis_id == "H6"
+    assert peak_volume["hypotheses"][0].hypothesis_id == "H6"
+    assert "peak" not in no_volume["hypotheses"][0].statement
+    assert "peak traffic" in peak_volume["hypotheses"][0].statement
+
+
+def test_conclusion_does_not_infer_timeouts_or_unmeasured_database_mechanisms():
+    from simulator.benchmark import build_benchmark_incident
+
+    graph = build_investigation_graph()
+    for incident_id in ("INC-007", "INC-014"):
+        statement = graph.invoke({"evidence": build_benchmark_incident(incident_id)})["hypotheses"][0].statement
+        assert "request failures" in statement
+        assert "timeout" not in statement
+    statement = graph.invoke({"evidence": build_benchmark_incident("INC-012")})["hypotheses"][0].statement
+    assert "poorly optimized API call" in statement
+    assert "inefficient database query" not in statement
+    statement = graph.invoke({"evidence": build_benchmark_incident("INC-013")})["hypotheses"][0].statement
+    assert "replication lag" in statement and "query latency also increased" in statement
+    assert "amplified" not in statement and "stale" not in statement
+
+
+def test_optional_statement_details_require_incident_observations():
+    from agents.root_cause import _grounded_statement
+
+    earlier = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    later = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    noisy = [
+        EvidenceItem("runbook", "knowledge", "traffic_window=peak", agent="knowledge"),
+        EvidenceItem("runbook", "deployment_change", "migration=active", agent="knowledge"),
+        EvidenceItem("runbook", "deployment_change", "api_pattern=poorly optimized call", agent="knowledge"),
+        EvidenceItem("metric:db_query_latency_ms:1", "metric", "db_query_latency_ms=50", earlier, agent="telemetry"),
+        EvidenceItem("metric:db_query_latency_ms:2", "metric", "db_query_latency_ms=40", later, agent="telemetry"),
+    ]
+    for hypothesis_id in ("H6", "H10", "H12"):
+        assert _grounded_statement(hypothesis_id, "Base candidate.", noisy) == "Base candidate."
+    rising = noisy + [
+        EvidenceItem("metric:db_query_latency_ms:3", "metric", "db_query_latency_ms=100", later, agent="telemetry"),
+    ]
+    assert _grounded_statement("H10", "Base candidate.", rising) == "Base candidate. Database query latency also increased."

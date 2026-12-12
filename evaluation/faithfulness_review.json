@@ -1,9 +1,8 @@
 {
   "schema_version": 1,
-  "reviewer": "ChatGPT preliminary evidence audit (independent human verification pending)",
+  "reviewer": "ChatGPT follow-up development evidence audit (independent human verification pending)",
   "review_status": "assistant-reviewed",
   "rubric": "candidate-claim-grounding-v1",
-  "reviewed_against_commit": "61f27c3ec7fc2a5bd32f1f3514b8513c1277b01b",
   "cases": [
     {
       "incident_id": "INC-001",
@@ -144,44 +143,31 @@
     },
     {
       "incident_id": "INC-005",
-      "case_sha256": "8f5f5a93f7c97778fc0ffaa4e946050b2d689c4a0791b0386884ce4c7f3a97cb",
-      "statement": "Candidate explanation: A schema or database migration may have overlapped with peak query workload and contributed to database resource contention and connection saturation.",
+      "case_sha256": "a31d9e108c30944e6938bfbdbf407d03b1305bc2bd2563213663952dc826bf3c",
+      "statement": "Candidate explanation: A schema or database migration may have contributed to database resource contention and connection saturation.",
       "claims": [
         {
-          "claim": "A schema or database migration may have overlapped with peak query workload.",
-          "verdict": "borderline",
-          "reason": "The migration was recorded in progress, but there are no query-volume or request-rate observations establishing peak workload; query latency alone does not establish it.",
-          "evidence_refs": [
-            "[deployment_change] deployment:inc-005-v2:operation | time=2026-01-06T11:56:00+00:00 | operation=schema migration",
-            "[deployment_change] deployment:inc-005-v2:status | time=2026-01-06T11:56:00+00:00 | status=in progress",
-            "[metric] metric:db_query_latency_ms:2026-01-06T12:00:00+00:00 | time=2026-01-06T12:00:00+00:00 | db_query_latency_ms=45.0",
-            "[metric] metric:db_query_latency_ms:2026-01-06T12:06:00+00:00 | time=2026-01-06T12:06:00+00:00 | db_query_latency_ms=760.0"
-          ]
-        },
-        {
-          "claim": "The migration may have contributed to database resource contention.",
+          "claim": "A schema or database migration may have contributed to database resource contention.",
           "verdict": "yes",
-          "reason": "The in-progress schema migration, ALTER TABLE trace errors and CPU rising to 97% support a tentative resource-pressure link.",
+          "reason": "The schema migration is recorded in progress; the ALTER TABLE operation failed as database CPU rose from 55% to 97%. This supports a tentative contribution rather than a confirmed causal mechanism.",
           "evidence_refs": [
             "[deployment_change] deployment:inc-005-v2:operation | time=2026-01-06T11:56:00+00:00 | operation=schema migration",
             "[deployment_change] deployment:inc-005-v2:status | time=2026-01-06T11:56:00+00:00 | status=in progress",
-            "[log] log:2026-01-06T12:00:00+00:00 | time=2026-01-06T12:00:00+00:00 | db_cpu_percent increasing and affecting ALTER TABLE",
-            "[trace] trace:inc-005-trace-004 | time=2026-01-06T12:04:00+00:00 | ALTER TABLE returned ERROR with duration 860.0ms",
             "[metric] metric:db_cpu_percent:2026-01-06T12:00:00+00:00 | time=2026-01-06T12:00:00+00:00 | db_cpu_percent=55.0",
-            "[metric] metric:db_cpu_percent:2026-01-06T12:06:00+00:00 | time=2026-01-06T12:06:00+00:00 | db_cpu_percent=97.0"
+            "[metric] metric:db_cpu_percent:2026-01-06T12:06:00+00:00 | time=2026-01-06T12:06:00+00:00 | db_cpu_percent=97.0",
+            "[trace] trace:inc-005-trace-004 | time=2026-01-06T12:04:00+00:00 | ALTER TABLE returned ERROR with duration 860.0ms"
           ]
         },
         {
           "claim": "The migration may have contributed to connection saturation.",
           "verdict": "yes",
-          "reason": "The schema migration was in progress and coincident connection utilization reached 100%; the affected ALTER TABLE operation supports the candidate link.",
+          "reason": "The migration and failing ALTER TABLE operation coincide with connection utilization rising from 62% to 100%; no peak query-volume assertion is needed.",
           "evidence_refs": [
             "[deployment_change] deployment:inc-005-v2:operation | time=2026-01-06T11:56:00+00:00 | operation=schema migration",
             "[deployment_change] deployment:inc-005-v2:status | time=2026-01-06T11:56:00+00:00 | status=in progress",
-            "[trace] trace:inc-005-trace-004 | time=2026-01-06T12:04:00+00:00 | ALTER TABLE returned ERROR with duration 860.0ms",
             "[metric] metric:db_connection_utilization_percent:2026-01-06T12:00:00+00:00 | time=2026-01-06T12:00:00+00:00 | db_connection_utilization_percent=62.0",
-            "[metric] metric:db_connection_utilization_percent:2026-01-06T12:05:00+00:00 | time=2026-01-06T12:05:00+00:00 | db_connection_utilization_percent=100.0",
-            "[metric] metric:db_connection_utilization_percent:2026-01-06T12:06:00+00:00 | time=2026-01-06T12:06:00+00:00 | db_connection_utilization_percent=100.0"
+            "[metric] metric:db_connection_utilization_percent:2026-01-06T12:06:00+00:00 | time=2026-01-06T12:06:00+00:00 | db_connection_utilization_percent=100.0",
+            "[trace] trace:inc-005-trace-004 | time=2026-01-06T12:04:00+00:00 | ALTER TABLE returned ERROR with duration 860.0ms"
           ]
         }
       ]
@@ -215,8 +201,8 @@
     },
     {
       "incident_id": "INC-007",
-      "case_sha256": "a9e178cb515e75cbd8e5f1bdb73e81a864bcca8fa9df8dae98a2984febeb3a93",
-      "statement": "Candidate explanation: A new API data shape may have caused an expensive database write transaction and query/resource pressure, contributing to latency and timeouts.",
+      "case_sha256": "8737e73a325a165851f72a86573a2bea1d2226ea41791755c253589e52184b20",
+      "statement": "Candidate explanation: A new API data shape may have caused an expensive database write transaction and query/resource pressure, contributing to latency and request failures.",
       "claims": [
         {
           "claim": "A new API data shape may have caused an expensive database write transaction.",
@@ -259,14 +245,16 @@
           ]
         },
         {
-          "claim": "The write/query pressure may have contributed to timeouts.",
-          "verdict": "borderline",
-          "reason": "The traces identify ERROR status and durations, not timeout status or an exceeded timeout threshold; the error rate alone does not establish timeouts.",
+          "claim": "Write and query/resource pressure may have contributed to request failures.",
+          "verdict": "yes",
+          "reason": "The new data-shape and write-transaction records, increasing query CPU and error rate, and failed INSERT/UPDATE spans support a tentative link to request failures. No timeout is claimed.",
           "evidence_refs": [
-            "[trace] trace:inc-007-trace-004 | time=2026-01-08T12:04:00+00:00 | INSERT/UPDATE permissions returned ERROR with duration 860.0ms",
-            "[trace] trace:inc-007-trace-007 | time=2026-01-08T12:07:00+00:00 | INSERT/UPDATE permissions returned ERROR with duration 1370.0ms",
+            "[deployment_change] deployment:inc-007-v2:api_pattern | time=2026-01-08T11:56:00+00:00 | api_pattern=new data shape",
+            "[deployment_change] deployment:inc-007-v2:operation | time=2026-01-08T11:56:00+00:00 | operation=write transaction",
+            "[metric] metric:db_query_cpu_percent:2026-01-08T12:06:00+00:00 | time=2026-01-08T12:06:00+00:00 | db_query_cpu_percent=97.0",
             "[metric] metric:request_error_rate_percent:2026-01-08T12:00:00+00:00 | time=2026-01-08T12:00:00+00:00 | request_error_rate_percent=0.2",
-            "[metric] metric:request_error_rate_percent:2026-01-08T12:06:00+00:00 | time=2026-01-08T12:06:00+00:00 | request_error_rate_percent=8.2"
+            "[metric] metric:request_error_rate_percent:2026-01-08T12:06:00+00:00 | time=2026-01-08T12:06:00+00:00 | request_error_rate_percent=8.2",
+            "[trace] trace:inc-007-trace-004 | time=2026-01-08T12:04:00+00:00 | INSERT/UPDATE permissions returned ERROR with duration 860.0ms"
           ]
         }
       ]
@@ -397,17 +385,15 @@
     },
     {
       "incident_id": "INC-012",
-      "case_sha256": "2e868097471b741c3962e45ef42542d94fa0c04a1ed0ef40bc808ed522aa0340",
-      "statement": "Candidate explanation: An inefficient database query triggered by API or background workload may have contributed to queue or webhook backlog and latency.",
+      "case_sha256": "a2c117f8d84685504a04217ce956a60f7b2647751744f3b64bddff3cf364f5cd",
+      "statement": "Candidate explanation: API or background workload may have contributed to elevated database query latency and queue or webhook backlog. A poorly optimized API call was recorded.",
       "claims": [
         {
-          "claim": "An inefficient database query was triggered by API or background workload.",
-          "verdict": "borderline",
-          "reason": "The record names a poorly optimized API call and a query-latency rise, but it does not identify an inefficient database query plan or directly establish which workload triggered that query.",
+          "claim": "API or background workload may have contributed to elevated database query latency.",
+          "verdict": "yes",
+          "reason": "The poorly optimized API call is recorded, API request rate rises from 100 to 310 and database query latency rises from 40 to 900 ms. These observations support a tentative workload-related latency explanation, not a diagnosed database query-plan defect.",
           "evidence_refs": [
             "[deployment_change] deployment:inc-012-v2:api_pattern | time=2026-01-13T11:56:00+00:00 | api_pattern=poorly optimized call",
-            "[log] log:2026-01-13T12:00:00+00:00 | time=2026-01-13T12:00:00+00:00 | db_query_latency_ms increasing and affecting process webhook",
-            "[trace] trace:inc-012-trace-004 | time=2026-01-13T12:04:00+00:00 | process webhook returned ERROR with duration 860.0ms",
             "[metric] metric:api_request_rate:2026-01-13T12:00:00+00:00 | time=2026-01-13T12:00:00+00:00 | api_request_rate=100.0",
             "[metric] metric:api_request_rate:2026-01-13T12:06:00+00:00 | time=2026-01-13T12:06:00+00:00 | api_request_rate=310.0",
             "[metric] metric:db_query_latency_ms:2026-01-13T12:00:00+00:00 | time=2026-01-13T12:00:00+00:00 | db_query_latency_ms=40.0",
@@ -415,68 +401,61 @@
           ]
         },
         {
-          "claim": "The proposed query may have contributed to queue or webhook backlog and latency.",
+          "claim": "API or background workload may have contributed to queue or webhook backlog.",
           "verdict": "yes",
-          "reason": "The query-latency warning specifically affects webhook processing; query latency and queue depth rise and webhook traces fail, supporting a tentative contribution.",
+          "reason": "API request rate rises, the queue depth grows from 5 to 130, the warning links query latency with webhook processing and a matching webhook span fails. This supports a tentative contribution.",
           "evidence_refs": [
-            "[log] log:2026-01-13T12:00:00+00:00 | time=2026-01-13T12:00:00+00:00 | db_query_latency_ms increasing and affecting process webhook",
-            "[trace] trace:inc-012-trace-004 | time=2026-01-13T12:04:00+00:00 | process webhook returned ERROR with duration 860.0ms",
-            "[metric] metric:db_query_latency_ms:2026-01-13T12:00:00+00:00 | time=2026-01-13T12:00:00+00:00 | db_query_latency_ms=40.0",
-            "[metric] metric:db_query_latency_ms:2026-01-13T12:06:00+00:00 | time=2026-01-13T12:06:00+00:00 | db_query_latency_ms=900.0",
+            "[metric] metric:api_request_rate:2026-01-13T12:00:00+00:00 | time=2026-01-13T12:00:00+00:00 | api_request_rate=100.0",
+            "[metric] metric:api_request_rate:2026-01-13T12:06:00+00:00 | time=2026-01-13T12:06:00+00:00 | api_request_rate=310.0",
             "[metric] metric:queue_depth:2026-01-13T12:00:00+00:00 | time=2026-01-13T12:00:00+00:00 | queue_depth=5.0",
-            "[metric] metric:queue_depth:2026-01-13T12:06:00+00:00 | time=2026-01-13T12:06:00+00:00 | queue_depth=130.0"
+            "[metric] metric:queue_depth:2026-01-13T12:06:00+00:00 | time=2026-01-13T12:06:00+00:00 | queue_depth=130.0",
+            "[log] log:2026-01-13T12:00:00+00:00 | time=2026-01-13T12:00:00+00:00 | db_query_latency_ms increasing and affecting process webhook",
+            "[trace] trace:inc-012-trace-004 | time=2026-01-13T12:04:00+00:00 | process webhook returned ERROR with duration 860.0ms"
+          ]
+        },
+        {
+          "claim": "A poorly optimized API call was recorded.",
+          "verdict": "yes",
+          "reason": "The deployment field explicitly describes the API pattern as a poorly optimized call; the claim does not establish an inefficient database query plan.",
+          "evidence_refs": [
+            "[deployment_change] deployment:inc-012-v2:api_pattern | time=2026-01-13T11:56:00+00:00 | api_pattern=poorly optimized call"
           ]
         }
       ]
     },
     {
       "incident_id": "INC-013",
-      "case_sha256": "9eed3e81fa8879f20ccc38d17053b31e6ca8c5ddd1553e27cec2f6d75feb2be5",
-      "statement": "Candidate explanation: High request volume may have amplified database queries, contributing to database replication lag and stale or unavailable replica data.",
+      "case_sha256": "d3fbde4de2a84756e7728415e19130e80172abe246241872cf2b812fb1819140",
+      "statement": "Candidate explanation: High request volume may have contributed to database replication lag. Database query latency also increased.",
       "claims": [
         {
-          "claim": "High request volume may have amplified database queries.",
-          "verdict": "borderline",
-          "reason": "Token requests rise and token request amplification is recorded, but there is no database query-count or amplification measurement; query latency is not query volume.",
+          "claim": "High request volume may have contributed to database replication lag.",
+          "verdict": "yes",
+          "reason": "Token request volume rises from 100 to 610 and replication lag rises from 0.2 to 12 seconds; the warning explicitly links lag and token issuance. This supports a tentative causal contribution.",
           "evidence_refs": [
             "[deployment_change] deployment:inc-013-v2:request_pattern | time=2026-01-14T11:56:00+00:00 | request_pattern=token request amplification",
             "[metric] metric:token_request_rate:2026-01-14T12:00:00+00:00 | time=2026-01-14T12:00:00+00:00 | token_request_rate=100.0",
             "[metric] metric:token_request_rate:2026-01-14T12:06:00+00:00 | time=2026-01-14T12:06:00+00:00 | token_request_rate=610.0",
-            "[metric] metric:db_query_latency_ms:2026-01-14T12:00:00+00:00 | time=2026-01-14T12:00:00+00:00 | db_query_latency_ms=40.0",
-            "[metric] metric:db_query_latency_ms:2026-01-14T12:06:00+00:00 | time=2026-01-14T12:06:00+00:00 | db_query_latency_ms=520.0"
-          ]
-        },
-        {
-          "claim": "High request volume may have contributed to database replication lag.",
-          "verdict": "yes",
-          "reason": "Token request rate and lag rise from 100 to 610 and 0.2 to 12 seconds respectively; the log connects lag to app token issuance.",
-          "evidence_refs": [
-            "[log] log:2026-01-14T12:00:00+00:00 | time=2026-01-14T12:00:00+00:00 | db_replication_lag_seconds increasing and affecting issue app token",
-            "[trace] trace:inc-013-trace-004 | time=2026-01-14T12:04:00+00:00 | issue app token returned ERROR with duration 860.0ms",
-            "[metric] metric:token_request_rate:2026-01-14T12:00:00+00:00 | time=2026-01-14T12:00:00+00:00 | token_request_rate=100.0",
-            "[metric] metric:token_request_rate:2026-01-14T12:06:00+00:00 | time=2026-01-14T12:06:00+00:00 | token_request_rate=610.0",
-            "[metric] metric:db_replication_lag_seconds:2026-01-14T12:00:00+00:00 | time=2026-01-14T12:00:00+00:00 | db_replication_lag_seconds=0.2",
-            "[metric] metric:db_replication_lag_seconds:2026-01-14T12:06:00+00:00 | time=2026-01-14T12:06:00+00:00 | db_replication_lag_seconds=12.0"
-          ]
-        },
-        {
-          "claim": "The resulting lag may have contributed to stale or unavailable replica data.",
-          "verdict": "borderline",
-          "reason": "Replication lag is measured, but no replica read freshness, availability or stale-read observation is recorded. Token issuance errors do not identify stale/unavailable replica data.",
-          "evidence_refs": [
             "[metric] metric:db_replication_lag_seconds:2026-01-14T12:00:00+00:00 | time=2026-01-14T12:00:00+00:00 | db_replication_lag_seconds=0.2",
             "[metric] metric:db_replication_lag_seconds:2026-01-14T12:06:00+00:00 | time=2026-01-14T12:06:00+00:00 | db_replication_lag_seconds=12.0",
-            "[log] log:2026-01-14T12:00:00+00:00 | time=2026-01-14T12:00:00+00:00 | db_replication_lag_seconds increasing and affecting issue app token",
-            "[trace] trace:inc-013-trace-004 | time=2026-01-14T12:04:00+00:00 | issue app token returned ERROR with duration 860.0ms",
-            "[trace] trace:inc-013-trace-007 | time=2026-01-14T12:07:00+00:00 | issue app token returned ERROR with duration 1370.0ms"
+            "[log] log:2026-01-14T12:00:00+00:00 | time=2026-01-14T12:00:00+00:00 | db_replication_lag_seconds increasing and affecting issue app token"
+          ]
+        },
+        {
+          "claim": "Database query latency also increased.",
+          "verdict": "yes",
+          "reason": "The recorded query-latency series increases from 40 ms to 520 ms. This is an observation, not a claim about database query count or replica freshness.",
+          "evidence_refs": [
+            "[metric] metric:db_query_latency_ms:2026-01-14T12:00:00+00:00 | time=2026-01-14T12:00:00+00:00 | db_query_latency_ms=40.0",
+            "[metric] metric:db_query_latency_ms:2026-01-14T12:06:00+00:00 | time=2026-01-14T12:06:00+00:00 | db_query_latency_ms=520.0"
           ]
         }
       ]
     },
     {
       "incident_id": "INC-014",
-      "case_sha256": "6552d0300f2fac59a9c6974baf1a4ede2de7840bf6c50012a7a17cf8bf03c0e3",
-      "statement": "Candidate explanation: An infrastructure or data-store upgrade may have introduced resource contention, degraded database queries, and contributed to dependent timeouts.",
+      "case_sha256": "838ad64814d4c6b570b1de3a9dd700019bd7ec35b70a0bbc4078838d8b714f9c",
+      "statement": "Candidate explanation: An infrastructure or data-store upgrade may have introduced resource contention, degraded database queries, and contributed to dependent request failures.",
       "claims": [
         {
           "claim": "An infrastructure or data-store upgrade may have introduced resource contention.",
@@ -503,14 +482,14 @@
           ]
         },
         {
-          "claim": "The degradation may have contributed to dependent timeouts.",
-          "verdict": "borderline",
-          "reason": "Dependent errors and latency are observed, but the traces identify ERROR rather than a timeout, and no timeout threshold is recorded.",
+          "claim": "The degradation may have contributed to dependent request failures.",
+          "verdict": "yes",
+          "reason": "The warning links query latency to the data-store operation, the matching span fails, and the dependent request error rate increases. This supports a tentative failure link without inferring timeouts.",
           "evidence_refs": [
-            "[log] log:2026-01-15T12:02:00+00:00 | time=2026-01-15T12:02:00+00:00 | dependent request latency and error rate increased",
+            "[log] log:2026-01-15T12:00:00+00:00 | time=2026-01-15T12:00:00+00:00 | db_query_latency_ms increasing and affecting query data store",
             "[trace] trace:inc-014-trace-004 | time=2026-01-15T12:04:00+00:00 | query data store returned ERROR with duration 860.0ms",
-            "[trace] trace:inc-014-trace-007 | time=2026-01-15T12:07:00+00:00 | query data store returned ERROR with duration 1370.0ms",
-            "[metric] metric:request_error_rate_percent:2026-01-15T12:00:00+00:00 | time=2026-01-15T12:00:00+00:00 | request_error_rate_percent=0.1",
+            "[log] log:2026-01-15T12:02:00+00:00 | time=2026-01-15T12:02:00+00:00 | dependent request latency and error rate increased",
+            "[metric] metric:request_error_rate_percent:2026-01-15T12:01:00+00:00 | time=2026-01-15T12:01:00+00:00 | request_error_rate_percent=0.1",
             "[metric] metric:request_error_rate_percent:2026-01-15T12:06:00+00:00 | time=2026-01-15T12:06:00+00:00 | request_error_rate_percent=8.0"
           ]
         }
@@ -518,13 +497,13 @@
     },
     {
       "incident_id": "INC-015",
-      "case_sha256": "a12b1ec94f6f050effdf1ab073eba6dfdcf3350985223ef9d0afcd6d3ad867df",
-      "statement": "Candidate explanation: A schema or database migration may have overlapped with peak query workload and contributed to database resource contention and connection saturation.",
+      "case_sha256": "142bd2a094e932c1994238fe4cb46d5d6239e9959fe68223e3e48f34509f6291",
+      "statement": "Candidate explanation: A schema or database migration may have overlapped with peak traffic and contributed to database resource contention and connection saturation.",
       "claims": [
         {
-          "claim": "A schema or database migration may have overlapped with peak query workload.",
+          "claim": "A schema or database migration may have overlapped with peak traffic.",
           "verdict": "yes",
-          "reason": "The deployment explicitly reports an active migration and peak traffic window; request rate rises from 100 to 260.",
+          "reason": "The same deployment records an active migration and peak traffic window, and request rate rises from 100 to 260. This supports the stated overlap.",
           "evidence_refs": [
             "[deployment_change] deployment:inc-015-v2:migration | time=2026-01-16T11:56:00+00:00 | migration=active",
             "[deployment_change] deployment:inc-015-v2:traffic_window | time=2026-01-16T11:56:00+00:00 | traffic_window=peak",
@@ -562,5 +541,12 @@
         }
       ]
     }
-  ]
+  ],
+  "previous_review": {
+    "commit": "3dbe365d60ae589732c3987c6506d957f13b31d8",
+    "macro": 0.8611111111111112,
+    "supported_claims": 28,
+    "total_claims": 34,
+    "unsupported_claims": 6
+  }
 }

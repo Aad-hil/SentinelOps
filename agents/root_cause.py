@@ -59,6 +59,14 @@ _HYPOTHESES = (
      ("queue", "background", "webhook", "backlog", "inefficient")),
 )
 
+# Background workload queues (jobs, webhooks, messages) are distinct from
+# queues inside a database. Generic database queue depth is a pressure symptom,
+# not evidence of an API/background workload trigger.
+BACKGROUND_WORKLOAD_SIGNALS = (
+    "background", "webhook", "job_queue", "task_queue", "message_queue",
+    "work_queue", "queue_worker",
+)
+
 # Each causal pattern is evaluated as trigger -> mechanism -> impact.
 # A hypothesis receives causal support only when evidence covers multiple
 # stages of that chain in chronological order; keyword presence alone is not
@@ -75,10 +83,9 @@ _CAUSAL_REQUIREMENTS = {
     "H9": (("write transaction", "new data shape", "expensive write"), ("expensive", "cpu", "resource"), ("latency", "timeout", "error")),
     "H10": (("replication", "replica", "request"), ("lag", "replication"), ("stale", "unavailable", "latency")),
     "H11": (("upgrade", "version", "data-store"), ("contention", "resource", "pressure"), ("latency", "timeout", "error")),
-    # H12 is specifically about background/webhook/queue workloads. Generic
-    # API/request traffic belongs to the broader traffic hypothesis (H2) and
-    # must not be enough to complete H12's trigger stage.
-    "H12": (("background", "webhook", "queue"), ("inefficient", "query", "backlog"), ("queue", "webhook", "latency", "error")),
+    # H12 needs workload-specific trigger evidence; generic traffic and
+    # database queue depth are insufficient to establish this mechanism.
+    "H12": (BACKGROUND_WORKLOAD_SIGNALS, ("inefficient", "query", "backlog"), ("queue", "webhook", "latency", "error")),
 }
 
 
@@ -221,7 +228,7 @@ def _hypothesis_identity_strength(
         "H9": ("expensive", "transaction", "write_latency"),
         "H10": ("replication", "lag", "token"),
         "H11": ("upgrade", "data-store", "version"),
-        "H12": ("inefficient", "background", "queue", "webhook"),
+        "H12": ("inefficient", *BACKGROUND_WORKLOAD_SIGNALS),
     }[hypothesis_id]
     matched = sum(
         any(_matches_signal(item, signal) for item in items)

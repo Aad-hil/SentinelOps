@@ -3,7 +3,6 @@ from datetime import datetime, timezone
 from agents.root_cause import _causal_chain, _trigger_evidence_strength
 from graph.evidence import EvidenceItem
 from graph.investigation import build_investigation_graph
-from graph.state import InvestigationState
 from simulator.scenarios import build_incident_002_evidence
 
 
@@ -344,3 +343,16 @@ def test_benchmark_migration_peak_load_prefers_migration_hypothesis():
     scenario = build_benchmark_incident("INC-015")
     result = build_investigation_graph().invoke({"evidence": scenario})
     assert result["hypotheses"][0].hypothesis_id == "H6"
+
+
+def test_database_queue_pressure_is_not_a_background_workload_trigger():
+    items = [
+        EvidenceItem("metric:db_queue_depth", "metric", "db_queue_depth=84"),
+        EvidenceItem("metric:db_query_latency_ms", "metric", "db_query_latency_ms=1120"),
+        EvidenceItem("log:db", "log", "primary database queue depth increasing"),
+        EvidenceItem("log:api", "log", "update request returned 5xx"),
+    ]
+    assert _causal_chain("H12", items)[0] < 1.0
+    assert _trigger_evidence_strength("H12", items) == 0.0
+    items.append(EvidenceItem("log:worker", "log", "background job queue growing"))
+    assert _causal_chain("H12", items)[0] == 1.0

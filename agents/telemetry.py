@@ -16,16 +16,20 @@ def run_telemetry_agent(state: InvestigationState) -> dict:
     """Investigate telemetry and publish normalized evidence."""
     evidence = state["evidence"]
     error_logs = query_logs(evidence, level="ERROR")
+    warning_logs = query_logs(evidence, level="WARN")
     recovery_logs = [
         log for log in query_logs(evidence, level="INFO") if _is_recovery_log(log.message)
     ]
     error_traces = query_traces(evidence, status="ERROR")
-    metrics = query_metrics(evidence, service=evidence.incident.service)
+    # The evidence bundle is already incident-scoped. Include dependency metrics
+    # as well as the alerting service (e.g. database metrics for a web incident).
+    metrics = query_metrics(evidence)
 
     metric_names = sorted({metric.metric_name for metric in metrics})
     evidence_refs = tuple(
         [
             f"error_logs={len(error_logs)}",
+            f"warning_logs={len(warning_logs)}",
             f"recovery_logs={len(recovery_logs)}",
             f"error_traces={len(error_traces)}",
             f"metric_points={len(metrics)}",
@@ -34,13 +38,13 @@ def run_telemetry_agent(state: InvestigationState) -> dict:
     )
 
     items: list[EvidenceItem] = []
-    for log in error_logs:
+    for log in (*error_logs, *warning_logs):
         items.append(EvidenceItem(
             source=f"log:{log.timestamp.isoformat()}",
             evidence_type="log",
             observation=log.message,
             timestamp=log.timestamp,
-            relevance=0.8,
+            relevance=0.8 if log.level == "ERROR" else 0.7,
             agent="telemetry",
         ))
     for log in recovery_logs:
@@ -74,9 +78,10 @@ def run_telemetry_agent(state: InvestigationState) -> dict:
         ))
 
     summary = (
-        f"Telemetry tools found {len(error_logs)} error logs, {len(recovery_logs)} recovery logs, "
-        f"{len(error_traces)} error traces, and {len(metrics)} service metric points "
-        f"for {evidence.incident.service}."
+        f"Telemetry tools found {len(error_logs)} error logs, {len(warning_logs)} warning logs, "
+        f"{len(recovery_logs)} recovery logs, {len(error_traces)} error traces, and "
+        f"{len(metrics)} incident-scoped metric points across "
+        f"{len({metric.service for metric in metrics})} services."
     )
     finding = AgentFinding(
         agent="telemetry",

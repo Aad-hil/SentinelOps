@@ -291,3 +291,15 @@ def test_collect_real_benchmark_cases_without_external_judge():
     assert all(case.evidence and case.statement for case in cases)
     assert all(case.hypothesis_id.startswith("H") for case in cases)
     assert all("knowledge_reference" not in " ".join(case.evidence) for case in cases)
+
+
+def test_faithfulness_receives_incident_002_database_observations():
+    pytest.importorskip("langgraph")
+    (case,) = collect_cases(["INC-002"])
+    assert case.hypothesis_id == "H1"
+    context = "\n".join(case.evidence)
+    assert "db_primary_cpu_percent=99" in context
+    assert "db_query_latency_ms=1120" in context
+    assert "db_queue_depth=84" in context
+    assert "database workload saturation detected" in context
+    assert "rollback initiated" in context

@@ -40,3 +40,24 @@ def test_graph_accumulates_evidence_from_all_specialists():
         "deployment_change",
         "knowledge_reference",
     }
+
+
+def test_incident_telemetry_contains_dependency_metrics_and_warning_logs():
+    evidence = build_incident_002_evidence()
+    result = build_investigation_graph().invoke({"evidence": evidence})
+    telemetry = [item for item in result["evidence_items"] if item.agent == "telemetry"]
+    recorded_metrics = {
+        (item.timestamp, item.observation) for item in telemetry if item.evidence_type == "metric"
+    }
+    assert recorded_metrics == {
+        (metric.timestamp, f"{metric.metric_name}={metric.value}") for metric in evidence.metrics
+    }
+    warnings = {log.message for log in evidence.logs if log.level == "WARN"}
+    recorded_logs = {item.observation for item in telemetry if item.evidence_type == "log"}
+    assert warnings <= recorded_logs
+    assert "database workload saturation detected" in recorded_logs
+    assert "db_primary_cpu_percent=99" in {item.observation for item in telemetry}
+    assert result["adjudication"].hypothesis_id == "H1"
+    assert result["recovery_plan"].hypothesis_id == "H1"
+    assert result["investigation_status"] == "awaiting_human_approval"
+    assert any(item.evidence_type == "recovery" and "rollback" in item.observation for item in telemetry)

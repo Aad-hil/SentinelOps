@@ -16,7 +16,9 @@ graph with no checkpointer or external incident memory.
   answer or the evaluator's expected hypothesis ID.
 - **Retrieval context:** the incident-specific observations actually collected
   by the telemetry and deployment agents: metric values, logs, traces,
-  recovery logs, deployments and change observations, with source and time.
+  warning and recovery logs, deployments and change observations, with source
+  and time. Incident-scoped metrics from dependency services are included,
+  not just metrics from the service that raised the incident.
 
 Do not evaluate against the benchmark ground truth, the incident narrative
 (which may itself describe the cause in these synthetic cases), generic

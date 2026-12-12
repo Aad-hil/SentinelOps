@@ -57,7 +57,7 @@ class DeepEvalRetrievalTests(unittest.TestCase):
             evaluate_precision(
                 [case["query"] for case in cases], ranked, [set(s) for s in ranked]
             ),
-            {3: 0.72, 5: 0.508},
+            {3: 110 / 150, 5: 0.536},
         )
 
     def test_invalid_alignment_and_cutoff(self):

@@ -24,6 +24,11 @@ class RetrievalDatasetTests(unittest.TestCase):
             sum(case["id"].startswith("gold-") for case in self.cases), 24
         )
 
+    def test_v3_expected_relevance_judgment_count(self):
+        self.assertEqual(
+            sum(len(case["relevant_sources"]) for case in self.cases), 138
+        )
+
     def test_unique_nonempty_ids_and_queries(self):
         ids = []
         queries = []

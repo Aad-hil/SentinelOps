@@ -70,7 +70,8 @@
     "relevant_sources": [
       "runbooks/network-latency.md",
       "architecture/request-flow.md",
-      "runbooks/database-query-latency.md"
+      "runbooks/database-query-latency.md",
+      "runbooks/database-high-cpu.md"
     ]
   },
   {
@@ -79,7 +80,8 @@
     "relevant_sources": [
       "runbooks/database-high-cpu.md",
       "architecture/database-topology.md",
-      "incidents/inc-002-summary.md"
+      "incidents/inc-002-summary.md",
+      "runbooks/database-query-latency.md"
     ]
   },
   {
@@ -128,7 +130,8 @@
       "deployment/deployment-process.md",
       "deployment/deployment-validation.md",
       "incidents/inc-002-summary.md",
-      "runbooks/database-high-cpu.md"
+      "runbooks/database-high-cpu.md",
+      "runbooks/database-query-latency.md"
     ]
   },
   {
@@ -137,7 +140,7 @@
     "relevant_sources": [
       "runbooks/deployment-rollback.md",
       "deployment/deployment-process.md",
-      "runbooks/application-error-rate.md"
+      "runbooks/database-high-cpu.md"
     ]
   },
   {
@@ -161,7 +164,9 @@
     "query": "How can increased request volume cause downstream database pressure?",
     "relevant_sources": [
       "runbooks/traffic-spike.md",
-      "architecture/database-topology.md"
+      "architecture/database-topology.md",
+      "architecture/request-flow.md",
+      "runbooks/database-query-latency.md"
     ]
   },
   {
@@ -194,7 +199,7 @@
     "relevant_sources": [
       "runbooks/network-latency.md",
       "architecture/request-flow.md",
-      "runbooks/database-query-latency.md"
+      "runbooks/application-error-rate.md"
     ]
   },
   {
@@ -212,7 +217,8 @@
     "query": "How should I investigate elevated application request failures and correlate them with service dependencies?",
     "relevant_sources": [
       "runbooks/application-error-rate.md",
-      "architecture/request-flow.md"
+      "architecture/request-flow.md",
+      "architecture/github-web.md"
     ]
   },
   {
@@ -263,7 +269,8 @@
     "relevant_sources": [
       "incidents/inc-001-summary.md",
       "architecture/database-topology.md",
-      "runbooks/database-high-cpu.md"
+      "runbooks/database-high-cpu.md",
+      "incidents/inc-002-summary.md"
     ]
   },
   {

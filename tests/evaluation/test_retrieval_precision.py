@@ -49,8 +49,8 @@ class RetrievalPrecisionTests(unittest.TestCase):
         cases = json.loads(DATASET.read_text(encoding="utf-8"))
         ideal = [case["relevant_sources"] for case in cases]
         relevant = [set(sources) for sources in ideal]
-        self.assertEqual(mean_precision_at_k(ideal, relevant, 3), 0.72)
-        self.assertEqual(mean_precision_at_k(ideal, relevant, 5), 0.508)
+        self.assertEqual(mean_precision_at_k(ideal, relevant, 3), 110 / 150)
+        self.assertEqual(mean_precision_at_k(ideal, relevant, 5), 0.536)
 
     def test_summary_reports_exact_thresholds_and_status(self):
         ranked = [["a", "b", "c", "x", "y"]] * 3 + [["a", "x", "y"]] * 2

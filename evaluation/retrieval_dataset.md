@@ -1,11 +1,13 @@
-# Retrieval golden dataset (v2)
+# Retrieval golden dataset (v3)
 
 [retrieval_cases.json](retrieval_cases.json) is a source-level relevance
 benchmark for the current SentinelOps Markdown knowledge corpus.
 
 - 50 answerable queries: 26 original question IDs (17 label sets revised)
   and 24 new questions with the `gold-` prefix.
-- 14 knowledge documents represented; 131 positive query/source judgments.
+- 14 knowledge documents represented; 138 positive query/source judgments.
+- December 2026 source-text audit: 8 label sets revised, 42 retained (9 labels
+  added, 2 removed). See [the audit ledger](retrieval_label_audit.md).
 - Cases range from focused single-document questions to multi-source incident
   investigation scenarios, including connection-pool exhaustion, topology,
   deployment validation, rollback, cache, network, and traffic diagnostics.
@@ -39,17 +41,18 @@ divided by five. Repeated or missing results do not earn extra credit.
 The theoretical macro-mean Precision@5 ceiling for this dataset is:
 
 ```text
-mean(min(5, number_of_relevant_sources) / 5) = 0.508 (50.8%)
+mean(min(5, number_of_relevant_sources) / 5) = 0.536 (53.6%)
 ```
 
-The proposed 45% threshold is attainable but demanding (about 89% of the
+The proposed 45% threshold is attainable but demanding (about 84% of the
 ceiling); it should be calibrated after a real baseline run. This ceiling
 is not an observed retrieval result. Precision@3 has a theoretical mean
-ceiling of 72.0%. Mean Recall@5 has a ceiling of approximately 98.92%
+ceiling of 73.33%. Mean Recall@5 has a ceiling of approximately 98.92%
 because two questions have more than five relevant sources.
 
-The previous 26-query benchmark and revised 50-query benchmark are different
-datasets; do not directly treat a score change as a retrieval improvement.
+The previous 26-query benchmark, v2 (131 labels), and v3 (138 labels) are
+different benchmark revisions. Do not attribute score differences caused by
+label changes to retrieval improvements. Establish a fresh v3 baseline.
 The new queries may be reserved for later evaluation before tuning, but the
 existing runner evaluates all 50 and no independent holdout claim is made.
 

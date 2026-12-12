@@ -286,7 +286,9 @@ or downstream retrieval quality.
 ### RAG retrieval golden dataset
 
 The retrieval benchmark contains 50 answerable queries mapped to all 14
-knowledge documents. See [the dataset documentation](evaluation/retrieval_dataset.md)
+knowledge documents (138 source-relevance judgments after the v3 audit).
+See the [source-label review ledger](evaluation/retrieval_label_audit.md) for
+the audit decisions, and [dataset documentation](evaluation/retrieval_dataset.md)
 for annotation rules, coverage, precision ceilings, and offline validation.
 
 Run the retrieval benchmark locally, including Precision@3 and Precision@5:

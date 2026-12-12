@@ -206,6 +206,10 @@ def main() -> None:
         help="Local Sentence Transformers model ID or path (default: all-MiniLM-L6-v2).",
     )
     parser.add_argument(
+        "--reranker-model",
+        help="Local CrossEncoder model ID or path (default: ms-marco-MiniLM-L6-v2).",
+    )
+    parser.add_argument(
         "--chunking-strategy",
         choices=("section", "document"),
         default="section",
@@ -239,7 +243,7 @@ def main() -> None:
             )
 
     # Defer model/database imports so metric and reporting tests run offline.
-    from rag.reranking import LocalCrossEncoderReranker
+    from rag.reranking import DEFAULT_RERANKER_MODEL, LocalCrossEncoderReranker
 
     cases = json.loads(CASES_PATH.read_text(encoding="utf-8"))
     queries = [case["query"] for case in cases]
@@ -249,8 +253,14 @@ def main() -> None:
         embedding_model=args.embedding_model,
         chunking_strategy=args.chunking_strategy,
     )
-    print("Loading local cross-encoder reranker (first use may download weights)...")
-    reranker = LocalCrossEncoderReranker(device="cpu")
+    reranker_model = (
+        DEFAULT_RERANKER_MODEL if args.reranker_model is None else args.reranker_model
+    )
+    print(
+        f"Loading local cross-encoder reranker: {reranker_model} "
+        "(first use may download weights)..."
+    )
+    reranker = LocalCrossEncoderReranker(model_name=reranker_model, device="cpu")
     candidate_k = args.candidate_k
     top_k = 5
     max_per_source = args.max_per_source

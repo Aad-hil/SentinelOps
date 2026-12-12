@@ -1,7 +1,13 @@
 """Regression tests for diversification before top-k truncation."""
 
+import sys
+from unittest.mock import Mock, patch
+
+import pytest
+
+from rag.reranking import DEFAULT_RERANKER_MODEL
 from rag.retrieval import RetrievalResult
-from scripts.evaluate_retrieval import rank_configurations
+from scripts.evaluate_retrieval import main, rank_configurations
 
 
 class OrderedReranker:
@@ -47,3 +53,21 @@ def test_empty_candidate_pool_returns_empty_rankings():
     assert rank_configurations(
         "query", [], OrderedReranker(), top_k=5, max_per_source=2
     ) == ([], [], [])
+
+
+@pytest.mark.parametrize("model_name", [None, "BAAI/bge-reranker-base"])
+def test_evaluator_selects_local_reranker_model(model_name, capsys):
+    args = ["evaluate_retrieval", "--summary-only"]
+    if model_name is not None:
+        args.extend(["--reranker-model", model_name])
+    expected = DEFAULT_RERANKER_MODEL if model_name is None else model_name
+    retriever = Mock()
+    retriever.retrieve.return_value = []
+    with (
+        patch.object(sys, "argv", args),
+        patch("scripts.evaluate_retrieval.build_evaluation_retriever", return_value=retriever),
+        patch("rag.reranking.LocalCrossEncoderReranker") as factory,
+    ):
+        main()
+    factory.assert_called_once_with(model_name=expected, device="cpu")
+    assert f"Loading local cross-encoder reranker: {expected} " in capsys.readouterr().out

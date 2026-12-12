@@ -314,6 +314,20 @@ indexed from `knowledge/`, and the existing local cross-encoder reranker.
 No AWS credentials, paid inference, or Qdrant server is required.
 Other metrics retain their native implementation. Production retrieval is unchanged.
 
+To compare an alternative local cross-encoder with the default MiniLM reranker,
+keep the embedding model, chunking strategy, candidate count and golden labels fixed:
+
+```powershell
+python -m scripts.evaluate_retrieval --framework deepeval --summary-only --embedding-model sentence-transformers/all-mpnet-base-v2 --chunking-strategy document --candidate-k 20 --max-per-source 1 --reranker-model BAAI/bge-reranker-base
+```
+
+Omitting `--reranker-model` preserves the default
+`cross-encoder/ms-marco-MiniLM-L6-v2`. With the current 14 whole-document
+vectors and 20 requested candidates, all sources reach the cross-encoder;
+the reranker is therefore the main lever for the final ranking. The alternative
+model may require more CPU time and memory; its effect on this benchmark must
+be measured. The evaluator reports the selected model in its output.
+
 For comparison with the original Bedrock-backed index, explicitly select
 `--embedding-backend bedrock` (requires the existing Qdrant collection and
 valid AWS credentials; embedding calls may incur charges).

@@ -51,6 +51,31 @@ def precision_ceiling_at_k(relevant_sets: Sequence[set[str]], k: int) -> float:
     )
 
 
+def returned_precision(
+    retrieved_sources: Sequence[str], relevant_sources: set[str],
+) -> float:
+    """Distinct relevant sources divided by the actual number of results.
+
+    Empty retrieval earns zero, rather than being excluded from the mean.
+    """
+    return (
+        len(set(retrieved_sources) & relevant_sources) / len(retrieved_sources)
+        if retrieved_sources else 0.0
+    )
+
+
+def mean_returned_precision(
+    ranked_sources: Sequence[Sequence[str]], relevant_sets: Sequence[set[str]],
+) -> float:
+    """Macro-average actual-count precision, including empty retrievals."""
+    if not ranked_sources or len(ranked_sources) != len(relevant_sets):
+        raise ValueError("Expected equal nonempty ranked and relevant query lists.")
+    return fsum(
+        returned_precision(results, relevant)
+        for results, relevant in zip(ranked_sources, relevant_sets, strict=True)
+    ) / len(ranked_sources)
+
+
 def recall_ceiling_at_k(relevant_sets: Sequence[set[str]], k: int) -> float:
     """Maximum possible macro recall, including queries with more than k labels."""
     if k <= 0:

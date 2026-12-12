@@ -8,10 +8,12 @@ from pathlib import Path
 
 from evaluation.retrieval_metrics import (
     mean_precision_at_k,
+    mean_returned_precision,
     meets_ceiling_target,
     precision_at_k,
     precision_ceiling_at_k,
     recall_ceiling_at_k,
+    returned_precision,
 )
 from scripts.evaluate_retrieval import summarize
 
@@ -19,6 +21,16 @@ DATASET = Path(__file__).resolve().parents[2] / "evaluation" / "retrieval_cases.
 
 
 class RetrievalPrecisionTests(unittest.TestCase):
+    def test_actual_count_precision_keeps_empty_queries_and_penalizes_duplicates(self):
+        self.assertEqual(returned_precision(["a", "b"], {"a", "b"}), 1.0)
+        self.assertEqual(returned_precision(["a", "a"], {"a"}), 0.5)
+        self.assertEqual(returned_precision([], {"a"}), 0.0)
+        self.assertEqual(mean_returned_precision([["a", "b"], []], [{"a", "b"}, {"a"}]), 0.5)
+        with self.assertRaises(ValueError):
+            mean_returned_precision([], [])
+        with self.assertRaises(ValueError):
+            mean_returned_precision([["a"]], [])
+
     def test_precision_at_three_and_five(self):
         ranked = ["a", "noise", "b", "c", "other"]
         relevant = {"a", "b", "c"}

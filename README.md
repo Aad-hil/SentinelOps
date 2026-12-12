@@ -343,6 +343,26 @@ to the diversified results, while Precision@3 and MRR may improve or regress.
 This is an evaluation-only experiment, not a production default; use an
 independent holdout to validate the selected ranking policy.
 
+Optional adaptive retrieval experiment: return up to five results rather than
+always returning five. Filter the diversified (or fused) ranking using the
+original cross-encoder score, not cosine similarity or the RRF score. Scores
+are model-specific, uncalibrated relevance values. The example thresholds
+below are exploratory for MiniLM-L12-v2, not universal defaults.
+
+```powershell
+python -m scripts.evaluate_retrieval --framework deepeval --summary-only --embedding-model sentence-transformers/all-mpnet-base-v2 --chunking-strategy document --candidate-k 20 --max-per-source 1 --reranker-model cross-encoder/ms-marco-MiniLM-L12-v2 --top-k-fusion --adaptive-min-score -10 --adaptive-min-score -8 --adaptive-min-score -2
+```
+
+Each threshold adds a summary without extra model inference. The original
+fixed-cutoff precision and recall gates remain unchanged (missing rank
+positions count as misses). In addition, native deterministic returned
+precision divides distinct relevant sources by actual returned results;
+macro precision averages across all queries, assigning zero to empty
+retrievals, and micro precision pools hits and returned slots. Mean returned
+count and empty retrieval count reveal coverage trade-offs. Filtering never
+uses golden labels, forces a result, or backfills removed documents.
+Validate thresholds on a separate holdout before adopting them in production.
+
 For comparison with the original Bedrock-backed index, explicitly select
 `--embedding-backend bedrock` (requires the existing Qdrant collection and
 valid AWS credentials; embedding calls may incur charges).

@@ -7,7 +7,7 @@ import json
 import sys
 from collections.abc import Sequence
 from dataclasses import replace
-from math import fsum
+from math import fsum, isfinite
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -19,11 +19,13 @@ from evaluation.retrieval_metrics import (
     duplicate_source_count,
     mean_precision_at_k,
     mean_reciprocal_rank,
+    mean_returned_precision,
     meets_ceiling_target,
     precision_at_k,
     precision_ceiling_at_k,
     recall_at_k,
     recall_ceiling_at_k,
+    returned_precision,
     unique_source_count,
 )
 
@@ -100,11 +102,14 @@ def summarize(
     print(f"Queries below full recall: {regressions}/{len(recalls)}")
 
 
-def print_results(label: str, results: list, relevant: set[str]) -> None:
+def print_results(
+    label: str, results: list, relevant: set[str], *, score_key: str | None = None,
+) -> None:
     print(f"  {label}:")
     for rank, result in enumerate(results, start=1):
         marker = "*" if result.source in relevant else " "
-        print(f"   {marker}{rank}. {result.score:.4f} | {result.source}")
+        score = result.score if score_key is None else result.metadata[score_key]
+        print(f"   {marker}{rank}. {score:.4f} | {result.source}")
 
 
 def build_evaluation_retriever(
@@ -213,6 +218,52 @@ def fuse_top_k(
     return sorted(fused, key=lambda result: result.score, reverse=True)
 
 
+def filter_adaptive_top_k(
+    results: Sequence[RetrievalResult], min_score: float,
+) -> list[RetrievalResult]:
+    """Filter by the original cross-encoder score, retaining ranking order.
+
+    RRF scores are ranks, not relevance scores. Use the stored rerank score
+    even after fusion. Do not backfill filtered documents or force a result.
+    """
+    if not isfinite(min_score):
+        raise ValueError("Adaptive minimum score must be finite.")
+    selected = []
+    for result in results:
+        score = result.metadata.get("rerank_score")
+        if score is None or not isfinite(score):
+            raise ValueError("Adaptive retrieval requires a finite rerank_score.")
+        if score >= min_score:
+            selected.append(result)
+    return selected
+
+
+def summarize_adaptive(
+    ranked_sources: list[list[str]], relevant_sets: list[set[str]], *,
+    threshold: float, framework: str, queries: list[str], top_k: int,
+) -> None:
+    """Keep fixed-k gates while reporting actual-count precision separately."""
+    summarize(
+        ranked_sources,
+        relevant_sets,
+        [unique_source_count(sources, top_k) for sources in ranked_sources],
+        [duplicate_source_count(sources, top_k) for sources in ranked_sources],
+        label=f"Adaptive retrieval (min rerank score={threshold:g})",
+        framework=framework,
+        queries=queries,
+    )
+    total = sum(map(len, ranked_sources))
+    hits = sum(
+        len(set(sources) & relevant)
+        for sources, relevant in zip(ranked_sources, relevant_sets, strict=True)
+    )
+    empty = sum(not sources for sources in ranked_sources)
+    print(f"Returned precision (macro): {mean_returned_precision(ranked_sources, relevant_sets):.2%}")
+    print(f"Returned precision (micro): {hits / total if total else 0:.2%}")
+    print(f"Avg returned results:       {total / len(ranked_sources):.2f}")
+    print(f"Empty retrievals:           {empty}/{len(ranked_sources)}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -258,6 +309,11 @@ def main() -> None:
         "--top-k-fusion", action="store_true",
         help="Also evaluate constrained reciprocal rank fusion within the diversified top five.",
     )
+    parser.add_argument(
+        "--adaptive-min-score", type=float, action="append", default=[],
+        help="Also evaluate variable-length retrieval using a raw reranker score "
+        "threshold; repeat to compare thresholds without additional model inference.",
+    )
     args = parser.parse_args()
     if args.embedding_backend != "local" and args.embedding_model is not None:
         parser.error("--embedding-model is available only with the local backend")
@@ -267,6 +323,8 @@ def main() -> None:
         parser.error("--candidate-k must be at least 5")
     if args.max_per_source < 1:
         parser.error("--max-per-source must be at least 1")
+    if any(not isfinite(score) for score in args.adaptive_min_score):
+        parser.error("--adaptive-min-score must be finite")
 
     if args.framework == "deepeval":
         try:
@@ -304,6 +362,9 @@ def main() -> None:
     reranked_sources: list[list[str]] = []
     diversified_sources: list[list[str]] = []
     fused_sources: list[list[str]] = []
+    adaptive_sources: dict[float, list[list[str]]] = {
+        score: [] for score in args.adaptive_min_score
+    }
     relevant_sets: list[set[str]] = []
     baseline_unique: list[int] = []
     reranked_unique: list[int] = []
@@ -339,6 +400,13 @@ def main() -> None:
             fused = fuse_top_k(baseline, diversified)
             fused_source_list = [result.source for result in fused]
             fused_sources.append(fused_source_list)
+        adaptive_results = {}
+        for threshold, rankings in adaptive_sources.items():
+            filtered = filter_adaptive_top_k(
+                fused if args.top_k_fusion else diversified, threshold
+            )
+            adaptive_results[threshold] = filtered
+            rankings.append([result.source for result in filtered])
         relevant_sets.append(relevant)
 
         baseline_unique.append(unique_source_count(baseline_source_list, top_k))
@@ -382,6 +450,16 @@ def main() -> None:
                     f"Precision@5={precision_at_k(fused_source_list, relevant, 5):.3f}"
                 )
                 print_results("Reranked + diversified + constrained RRF", fused, relevant)
+            for threshold, filtered in adaptive_results.items():
+                sources = [result.source for result in filtered]
+                print(
+                    f"  Adaptive (min score={threshold:g}): "
+                    f"returned={len(sources)} | "
+                    f"precision={returned_precision(sources, relevant):.3f} | "
+                    f"recall={recall_at_k(sources, relevant, top_k):.3f}"
+                )
+                print_results("Adaptive (raw rerank scores)", filtered, relevant,
+                              score_key="rerank_score")
             print()
 
     summarize(
@@ -423,6 +501,12 @@ def main() -> None:
             label="Reranked + diversified + constrained RRF",
             framework=args.framework,
             queries=queries,
+        )
+    for threshold, ranked_sources in adaptive_sources.items():
+        print()
+        summarize_adaptive(
+            ranked_sources, relevant_sets, threshold=threshold,
+            framework=args.framework, queries=queries, top_k=top_k,
         )
 
 

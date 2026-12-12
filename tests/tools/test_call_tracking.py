@@ -93,3 +93,19 @@ def test_execution_capture_isolated_after_exception():
     with capture_tool_executions() as next_executions:
         pass
     assert next_executions == []
+
+
+def test_detailed_capture_records_caller_and_completion_with_correct_context():
+    from tools.call_tracking import capture_tool_invocations, tool_caller
+
+    evidence = build_incident_002_evidence()
+    with capture_tool_invocations() as calls:
+        with tool_caller("telemetry"):
+            query_logs(evidence, level="ERROR")
+            with tool_caller("deployment"), pytest.raises(TypeError):
+                query_logs()
+            query_metrics(evidence)
+        query_logs(evidence)
+    assert [(c.caller, c.returned) for c in calls] == [
+        ("telemetry", True), ("deployment", False), ("telemetry", True), (None, True),
+    ]

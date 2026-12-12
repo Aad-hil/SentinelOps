@@ -2,7 +2,8 @@
 
 The collector is scoped to one execution context: it is inactive in ordinary
 runs. The basic collector records names only; detailed argument capture is
-explicitly opted into and remains in memory. Execution capture records only
+explicitly opted into and remains in memory, including the caller and normal
+return status. Separate execution capture records only
 completion outcomes and error types.
 """
 from collections.abc import Callable, Iterator
@@ -18,11 +19,27 @@ P = ParamSpec("P")
 R = TypeVar("R")
 _active_calls: ContextVar[list[str] | None] = ContextVar("sentinelops_tool_calls", default=None)
 
-@dataclass(frozen=True)
+
+@dataclass
 class ToolInvocation:
     name: str
     # Bound arguments include defaults. None indicates an invalid signature.
     arguments: dict[str, Any] | None
+    caller: str | None = None
+    returned: bool | None = None
+
+
+_active_caller: ContextVar[str | None] = ContextVar("sentinelops_tool_caller", default=None)
+
+
+@contextmanager
+def tool_caller(node: str) -> Iterator[None]:
+    """Attribute tracked tool calls to the actual executing graph node."""
+    token = _active_caller.set(node)
+    try:
+        yield
+    finally:
+        _active_caller.reset(token)
 
 
 _active_invocations: ContextVar[list[ToolInvocation] | None] = ContextVar(
@@ -87,6 +104,7 @@ def tracked_tool(tool: Callable[P, R]) -> Callable[P, R]:
         if calls is not None:
             calls.append(tool.__name__)
         invocations = _active_invocations.get()
+        invocation = None
         if invocations is not None:
             try:
                 bound = tool_signature.bind(*args, **kwargs)
@@ -95,22 +113,29 @@ def tracked_tool(tool: Callable[P, R]) -> Callable[P, R]:
             except TypeError:
                 # Preserve the real tool's exception behavior.
                 arguments = None
-            invocations.append(ToolInvocation(tool.__name__, arguments))
+            invocation = ToolInvocation(tool.__name__, arguments, _active_caller.get())
+            invocations.append(invocation)
         executions = _active_executions.get()
-        if executions is None:
+        if executions is None and invocation is None:
             return tool(*args, **kwargs)
 
         started = perf_counter()
         try:
             result = tool(*args, **kwargs)
         except BaseException as exc:
-            executions.append(ToolExecution(
-                tool.__name__, False, type(exc).__name__, (perf_counter() - started) * 1000,
-            ))
+            if invocation is not None:
+                invocation.returned = False
+            if executions is not None:
+                executions.append(ToolExecution(
+                    tool.__name__, False, type(exc).__name__, (perf_counter() - started) * 1000,
+                ))
             raise
-        executions.append(ToolExecution(
-            tool.__name__, True, None, (perf_counter() - started) * 1000,
-        ))
+        if invocation is not None:
+            invocation.returned = True
+        if executions is not None:
+            executions.append(ToolExecution(
+                tool.__name__, True, None, (perf_counter() - started) * 1000,
+            ))
         return result
 
     return run

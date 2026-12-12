@@ -21,6 +21,7 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExport
 from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
 
 from graph.state import InvestigationState
+from tools.call_tracking import tool_caller
 
 _TRACER_NAME = "sentinelops"
 _provider_configured = False
@@ -160,7 +161,8 @@ def traced_node(
             span.set_attribute("sentinelops.parent_span_id", parent_span_id)
 
             try:
-                result = node(state)
+                with tool_caller(node_name):
+                    result = node(state)
             except Exception as exc:
                 duration_ms = (perf_counter() - started) * 1000
                 span.set_status(Status(StatusCode.ERROR, str(exc)))

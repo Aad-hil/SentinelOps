@@ -91,7 +91,7 @@ def _same_argument(name: str, actual: Any, expected: Any) -> bool:
     return actual == expected
 
 
-def _differences(actual: dict[str, Any], expected: dict[str, Any]) -> tuple[str, ...]:
+def argument_differences(actual: dict[str, Any], expected: dict[str, Any]) -> tuple[str, ...]:
     return tuple(sorted(
         key for key in actual.keys() | expected.keys()
         if key not in actual or key not in expected
@@ -126,8 +126,8 @@ def assess_invocation(call: ToolInvocation, patterns: tuple[ArgumentPattern, ...
         return CallResult(call.name, False, None, ("invalid_signature",), {})
     # With several acceptable log filters, choose the nearest reference for
     # diagnostics; exact match to ANY allowed pattern is sufficient.
-    pattern = min(candidates, key=lambda p: len(_differences(call.arguments, p.arguments)))
-    mismatches = _differences(call.arguments, pattern.arguments)
+    pattern = min(candidates, key=lambda p: len(argument_differences(call.arguments, p.arguments)))
+    mismatches = argument_differences(call.arguments, pattern.arguments)
     return CallResult(
         call.name, not mismatches, pattern.label, mismatches,
         _parameter_summary(call.arguments, pattern),

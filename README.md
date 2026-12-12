@@ -438,6 +438,17 @@ a 95% healthy-path target and separate timeout/backend-error detection controls.
 python -m evaluation.tool_execution --export tool_execution_results.json
 ```
 
+### Investigation tool authorization and redundancy
+
+[Tool authorization and redundancy audit](evaluation/tool_audit.md) checks
+caller and incident-scope policy violations (target zero) and repeated
+equivalent successful calls (target <= 5%). It includes separate negative
+controls and is not a runtime security enforcement mechanism.
+
+```powershell
+python -m evaluation.tool_audit --export tool_audit_results.json
+```
+
 ## Benchmark provenance
 
 The benchmark contains controlled synthetic scenarios. Several scenarios are synthetic reconstructions of facts described in public GitHub availability reports; the repository explicitly labels their provenance and does not include private GitHub telemetry.

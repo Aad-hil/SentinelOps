@@ -377,6 +377,21 @@ For comparison with the original Bedrock-backed index, explicitly select
 `--embedding-backend bedrock` (requires the existing Qdrant collection and
 valid AWS credentials; embedding calls may incur charges).
 
+### RAG triad: semantic context relevance
+
+[Context relevance evaluation](evaluation/context_relevance.md) separately
+scores the utility of actual retrieved text rather than matching source IDs.
+It preserves the selected local retrieval configuration and uses a fixed
+80% mean-relevance target with a zero-empty-query guard.
+
+```powershell
+python -m evaluation.context_relevance capture --dataset development --query-id db-cpu-001 --export context_smoke.json
+```
+
+Review the captured text offline, or optionally use the calibrated local
+Ollama judge. See the linked guide for scoring and resume commands. This
+custom rubric is not a built-in DeepEval semantic metric.
+
 ### Investigation output faithfulness
 
 [Root-cause faithfulness evaluation](evaluation/faithfulness.md) measures

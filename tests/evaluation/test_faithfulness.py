@@ -2,6 +2,7 @@
 
 import json
 import sys
+from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -13,6 +14,7 @@ from evaluation.faithfulness import (
     FaithfulnessCase,
     FaithfulnessResult,
     build_case,
+    build_evaluation_template,
     calibration_cases,
     check_judge,
     collect_cases,
@@ -154,6 +156,35 @@ def test_judge_calibration_rejects_unsupported_claim_that_gets_full_credit():
         check_judge(Mock())
 
 
+@pytest.mark.parametrize("failed_control", ["control-causal-overclaim", "control-causal-supported"])
+def test_calibration_rejects_both_causal_error_directions(failed_control, capsys):
+    results = []
+    for case, expected in calibration_cases():
+        supported = not expected if case.incident_id == failed_control else expected
+        results.append(FaithfulnessResult(
+            case, float(supported),
+            (ClaimVerdict(case.statement, "yes" if supported else "borderline", "test reason"),),
+        ))
+    with (
+        patch("evaluation.faithfulness.judge_case", side_effect=results),
+        pytest.raises(ValueError, match=failed_control),
+    ):
+        check_judge(Mock())
+    assert "Reason: test reason" in capsys.readouterr().out
+
+
+def test_calibration_accepts_correct_evidence_grounding():
+    results = [
+        FaithfulnessResult(case, float(expected), (ClaimVerdict(
+            case.statement, "yes" if expected else "borderline",
+        ),))
+        for case, expected in calibration_cases()
+    ]
+    with patch("evaluation.faithfulness.judge_case", side_effect=results):
+        assert check_judge(Mock()) == tuple(results)
+    assert len(results) == 5
+
+
 def test_local_metric_factory_enables_strict_unsupported_claim_handling():
     pytest.importorskip("deepeval")
     with (
@@ -166,16 +197,21 @@ def test_local_metric_factory_enables_strict_unsupported_claim_handling():
         model="qwen2.5:7b", base_url="http://127.0.0.1:11434",
         temperature=0.0, generation_kwargs={"num_ctx": 8192},
     )
+    template = metric.call_args.kwargs["evaluation_template"]
     metric.assert_called_once_with(
         model=model.return_value, eval_mode="llm", threshold=0.9,
         async_mode=False, include_reason=True, penalize_ambiguous_claims=True,
+        evaluation_template=template,
     )
+    assert "NOT sufficient for yes" in template.generate_verdicts(["claim"], "observation")
 
 
 def test_actual_deepeval_metric_with_stubbed_structured_judge():
     pytest.importorskip("deepeval")
     from deepeval.metrics import FaithfulnessMetric
     from deepeval.models import DeepEvalBaseLLM
+
+    prompts = {}
 
     class StubJudge(DeepEvalBaseLLM):
         def load_model(self):
@@ -185,8 +221,9 @@ def test_actual_deepeval_metric_with_stubbed_structured_judge():
             return "offline-stub"
 
         def generate(self, prompt, schema=None):
+            prompts[schema.__name__] = prompt
             payloads = {
-                "Truths": {"truths": ["CPU reading was 95 percent."]},
+                "Truths": {"truths": ["Deployment recorded.", "CPU reading was 95 percent."]},
                 "Claims": {"claims": ["CPU was 95 percent.", "Deployment caused high CPU."]},
                 "Verdicts": {"verdicts": [
                     {"verdict": "yes"},
@@ -199,16 +236,29 @@ def test_actual_deepeval_metric_with_stubbed_structured_judge():
         async def a_generate(self, prompt, schema=None):
             return self.generate(prompt, schema=schema)
 
+    case = replace(
+        example_case(evidence=("Deployment recorded.", "CPU reading: 95 percent.")),
+        statement="CPU was 95 percent. Deployment caused high CPU.",
+    )
     result = judge_case(
-        example_case(),
+        case,
         lambda: FaithfulnessMetric(
             model=StubJudge("offline-stub"), eval_mode="llm", async_mode=False,
             penalize_ambiguous_claims=True,
+            evaluation_template=build_evaluation_template(),
         ),
     )
     assert result.score == 0.5
     assert result.unsupported_count == 1
     assert result.claims[1].verdict == "borderline"
+    assert "CPU reading: 95 percent." in prompts["Truths"]
+    assert "not proof of causation" in prompts["Truths"]
+    assert "Keep a causal relationship as an explicit claim" in prompts["Claims"]
+    assert case.statement in prompts["Claims"]
+    assert "Deployment caused high CPU." in prompts["Verdicts"]
+    assert "NOT sufficient for yes" in prompts["Verdicts"]
+    assert "controlled intervention" in prompts["Verdicts"]
+    assert "No causal evidence." in prompts["FaithfulnessScoreReason"]
 
 
 def test_cli_selected_export_records_evidence_and_failed_gate(tmp_path, capsys):

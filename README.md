@@ -392,6 +392,18 @@ Review the captured text offline, or optionally use the calibrated local
 Ollama judge. See the linked guide for scoring and resume commands. This
 custom rubric is not a built-in DeepEval semantic metric.
 
+An opt-in topic-focused experiment uses one complete statement/list item
+with title and section context per chunk and adaptive cross-encoder
+selection (up to five topics; no forced backfill).
+
+```powershell
+python -m evaluation.context_relevance capture --dataset development --strategy topic --min-score -2 --export topic_context_review.json
+```
+
+The original document configuration remains available. Both source recall
+and independently reviewed text relevance are reported; see the guide
+for exact-text review reuse and coverage caveats.
+
 ### Investigation output faithfulness
 
 [Root-cause faithfulness evaluation](evaluation/faithfulness.md) measures

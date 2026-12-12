@@ -8,15 +8,26 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import re
 import sys
 from collections.abc import Callable, Sequence
+from math import isfinite
 from pathlib import Path
 from statistics import mean
 from typing import Any
 from urllib.request import ProxyHandler, Request, build_opener
 
-from scripts.evaluate_retrieval import CASES_PATH, HOLDOUT_CASES_PATH, PROJECT_ROOT
+from evaluation.retrieval_metrics import (
+    meets_ceiling_target,
+    recall_at_k,
+    recall_ceiling_at_k,
+)
+from rag.topic_chunking import markdown_topics
+from scripts.evaluate_retrieval import (
+    CASES_PATH,
+    HOLDOUT_CASES_PATH,
+    PROJECT_ROOT,
+    RECALL_TARGET_FRACTION,
+)
 
 TARGET = 0.80
 SCHEMA_VERSION = 1
@@ -31,11 +42,21 @@ CONFIG = {
     "fusion": "constrained-rrf",
 }
 OLLAMA_URL = "http://127.0.0.1:11434/api/chat"
-# This is a deliberately simple segmentation policy for the repository's
-# short Markdown documents, not a linguistic claim extractor.
-_SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
-_HEADING = re.compile(r"^#{1,6}\s+(.+)$")
-_LIST_MARKER = re.compile(r"^(?:[-*+]\s+|\d+[.)]\s+)")
+TOPIC_MIN_SCORE = -2.0
+
+
+def configuration(strategy: str, min_score: float = TOPIC_MIN_SCORE) -> dict:
+    if strategy == "document":
+        return dict(CONFIG)
+    if strategy != "topic" or not isfinite(min_score):
+        raise ValueError("Expected document or topic strategy and finite score threshold")
+    return {
+        **CONFIG,
+        "chunking_strategy": "topic",
+        "max_per_source": CONFIG["top_k"],
+        "fusion": "none",
+        "adaptive_min_score": float(min_score),
+    }
 
 
 def load_questions(dataset: str) -> list[dict]:
@@ -50,27 +71,13 @@ def text_units(contexts: Sequence[dict]) -> list[dict]:
     """Keep headings as interpretive context; count prose and list-item units."""
     units = []
     for context in contexts:
-        title = ""
-        section = ""
-        for line in context["content"].splitlines():
-            line = line.strip()
-            if not line:
-                continue
-            match = _HEADING.match(line)
-            if match:
-                if line.startswith("# "):
-                    title, section = match[1], ""
-                else:
-                    section = match[1]
-                continue
-            for sentence in _SENTENCE_BOUNDARY.split(_LIST_MARKER.sub("", line)):
-                if sentence.strip():
-                    units.append({
-                        "unit_id": len(units) + 1,
-                        "rank": context["rank"],
-                        "heading": " / ".join(part for part in (title, section) if part),
-                        "text": sentence.strip(),
-                    })
+        for topic in markdown_topics(context["content"]):
+            units.append({
+                "unit_id": len(units) + 1,
+                "rank": context["rank"],
+                "heading": topic.heading,
+                "text": topic.text,
+            })
     return units
 
 
@@ -91,14 +98,18 @@ def make_case(question: dict, results: Sequence[Any]) -> dict:
     }
 
 
-def capture(dataset: str, query_ids: Sequence[str]) -> dict:
-    from rag.reranking import LocalCrossEncoderReranker
+def capture(
+    dataset: str, query_ids: Sequence[str], *, strategy: str = "document",
+    min_score: float = TOPIC_MIN_SCORE,
+) -> dict:
+    from rag.reranking import LocalCrossEncoderReranker, select_adaptive_topics
     from scripts.evaluate_retrieval import (
         build_evaluation_retriever,
         fuse_top_k,
         rank_configurations,
     )
 
+    config = configuration(strategy, min_score)
     questions = load_questions(dataset)
     if len(set(query_ids)) != len(query_ids):
         raise ValueError("Duplicate selected query ID")
@@ -107,32 +118,40 @@ def capture(dataset: str, query_ids: Sequence[str]) -> dict:
             raise ValueError("Unknown selected query ID for this dataset")
         questions = [question for question in questions if question["id"] in query_ids]
     retriever = build_evaluation_retriever(
-        "local", PROJECT_ROOT / "knowledge", embedding_model=CONFIG["embedding_model"],
-        chunking_strategy=CONFIG["chunking_strategy"],
+        "local", PROJECT_ROOT / "knowledge", embedding_model=config["embedding_model"],
+        chunking_strategy=config["chunking_strategy"],
     )
-    reranker = LocalCrossEncoderReranker(model_name=CONFIG["reranker_model"], device="cpu")
+    reranker = LocalCrossEncoderReranker(model_name=config["reranker_model"], device="cpu")
     cases = []
     for question in questions:
-        candidates = retriever.retrieve(question["query"], top_k=CONFIG["candidate_k"])
-        baseline, _, diversified = rank_configurations(
-            question["query"], candidates, reranker, top_k=CONFIG["top_k"],
-            max_per_source=CONFIG["max_per_source"],
-        )
-        fused = fuse_top_k(baseline, diversified)
-        cases.append(make_case(question, fused))
-        print(f"Captured {question['id']}: {len(fused)} contexts", flush=True)
+        candidates = retriever.retrieve(question["query"], top_k=config["candidate_k"])
+        if strategy == "topic":
+            selected = select_adaptive_topics(
+                question["query"], candidates, reranker, top_k=config["top_k"],
+                min_score=config["adaptive_min_score"],
+            )
+        else:
+            baseline, _, diversified = rank_configurations(
+                question["query"], candidates, reranker, top_k=config["top_k"],
+                max_per_source=config["max_per_source"],
+            )
+            selected = fuse_top_k(baseline, diversified)
+        cases.append(make_case(question, selected))
+        print(f"Captured {question['id']}: {len(selected)} contexts", flush=True)
     return {
         "schema_version": SCHEMA_VERSION, "rubric": RUBRIC, "dataset": dataset,
         "scope": "selected" if query_ids else "full",
         "query_ids": [case["id"] for case in cases],
-        "retrieval_config": dict(CONFIG), "cases": cases,
+        "retrieval_config": config, "cases": cases,
     }
 
 
 def validate_pack(pack: dict) -> None:
+    config = pack["retrieval_config"]
+    strategy = config.get("chunking_strategy")
     if (
         pack["schema_version"] != SCHEMA_VERSION or pack["rubric"] != RUBRIC
-        or pack["retrieval_config"] != CONFIG
+        or config != configuration(strategy, config.get("adaptive_min_score", TOPIC_MIN_SCORE))
         or pack["scope"] not in {"full", "selected"}
     ):
         raise ValueError("Unsupported capture schema, rubric, configuration or scope")
@@ -147,9 +166,10 @@ def validate_pack(pack: dict) -> None:
     for case in cases:
         contexts = case["contexts"]
         if (
-            len(contexts) > CONFIG["top_k"]
+            len(contexts) > config["top_k"]
             or [item["rank"] for item in contexts] != list(range(1, len(contexts) + 1))
-            or len({item["source"] for item in contexts}) != len(contexts)
+            or len({(item["source"], item["chunk_id"]) for item in contexts}) != len(contexts)
+            or (strategy == "document" and len({item["source"] for item in contexts}) != len(contexts))
             or any(not all(isinstance(item[key], str) and item[key].strip() for key in ("source", "chunk_id", "content"))
                    for item in contexts)
         ):
@@ -159,6 +179,8 @@ def validate_pack(pack: dict) -> None:
             raise ValueError(f"{case['id']}: stale or modified captured content")
         if contexts and not case["units"]:
             raise ValueError(f"{case['id']}: nonempty retrieval contains no evaluable text")
+        if strategy == "topic" and any(len(markdown_topics(item["content"])) != 1 for item in contexts):
+            raise ValueError(f"{case['id']}: topic chunks must contain exactly one text unit")
 
 
 def validate_labels(labels: Any, count: int) -> list[int]:
@@ -269,6 +291,76 @@ def calibrate(judge: Callable[[str, Sequence[dict]], list[int]]) -> list[dict]:
     return results
 
 
+def _unit_keys(case: dict) -> list[tuple[str, str, str]]:
+    sources = {item["rank"]: item["source"] for item in case["contexts"]}
+    return [(sources[unit["rank"]], unit["heading"], unit["text"]) for unit in case["units"]]
+
+
+def reuse_review_labels(pack: dict, reference: dict) -> dict:
+    """Copy only exact query-specific source/heading/text matches after retrieval.
+
+    Novel and ambiguous units remain unlabeled. This is review reuse, not an
+    independent semantic judge or a runtime relevance filter.
+    """
+    validate_pack(pack)
+    validate_pack(reference)
+    if pack["dataset"] != reference["dataset"]:
+        raise ValueError("Cannot reuse relevance labels across datasets")
+    reference_cases = {case["id"]: case for case in reference["cases"]}
+    if not set(pack["query_ids"]) <= reference_cases.keys():
+        raise ValueError("Reference must include every selected query")
+    matched = missing = reference_positive = retained_positive = 0
+    for case in pack["cases"]:
+        old = reference_cases[case["id"]]
+        labels = validate_labels(old["labels"], len(old["units"]))
+        known: dict[tuple[str, str, str], set[int]] = {}
+        for key, label in zip(_unit_keys(old), labels, strict=True):
+            known.setdefault(key, set()).add(label)
+        new_keys = _unit_keys(case)
+        positives = {key for key, labels in known.items() if labels == {1}}
+        reference_positive += len(positives)
+        retained_positive += len(positives.intersection(new_keys))
+        case["labels"] = []
+        for key in new_keys:
+            options = known.get(key, set())
+            if len(options) == 1:
+                case["labels"].append(next(iter(options)))
+                matched += 1
+            else:
+                case["labels"].append(None)
+                missing += 1
+    return {
+        "matched_units": matched,
+        "unreviewed_units": missing,
+        "reference_positive_units": reference_positive,
+        "retained_reference_positive_units": retained_positive,
+        "reference_positive_unit_retention": retained_positive / reference_positive if reference_positive else 0.0,
+        "reference_config": reference["retrieval_config"],
+        "reference_review": reference.get("review", {}),
+        "status": "incomplete" if missing else "complete",
+    }
+
+
+def source_recall_summary(pack: dict) -> dict:
+    """Measure distinct golden source recall with the existing fixed-k gate."""
+    path = HOLDOUT_CASES_PATH if pack["dataset"] == "holdout" else CASES_PATH
+    relevant = {item["id"]: set(item["relevant_sources"]) for item in json.loads(path.read_text(encoding="utf-8"))}
+    k = pack["retrieval_config"]["top_k"]
+    scores = {
+        case["id"]: recall_at_k([ctx["source"] for ctx in case["contexts"]], relevant[case["id"]], k)
+        for case in pack["cases"]
+    }
+    ceiling = recall_ceiling_at_k([relevant[case["id"]] for case in pack["cases"]], k)
+    score = mean(scores.values())
+    return {
+        "source_recall_at_5": score,
+        "source_recall_target": ceiling * RECALL_TARGET_FRACTION,
+        "source_recall_ceiling": ceiling,
+        "source_recall_passed": meets_ceiling_target(score, ceiling, RECALL_TARGET_FRACTION),
+        "per_query_source_recall": scores,
+    }
+
+
 def summarize(pack: dict) -> dict:
     validate_pack(pack)
     scored = []
@@ -292,6 +384,9 @@ def summarize(pack: dict) -> dict:
         "relevant_units": total_relevant, "total_units": total_units,
         "empty_queries": empty, "target": TARGET, "passed": macro >= TARGET and empty == 0,
         "cases": scored,
+        "average_returned_contexts": mean(item["returned_contexts"] for item in scored),
+        "queries_without_relevant_units": sum(item["relevant"] == 0 for item in scored),
+        **source_recall_summary(pack),
     }
 
 
@@ -311,7 +406,14 @@ def format_report(summary: dict) -> str:
             f"Relevant text units (micro): {summary['micro_relevance']:.2%} "
             f"({summary['relevant_units']}/{summary['total_units']})"
         ),
+        f"Average returned contexts: {summary['average_returned_contexts']:.2f}",
+        f"Queries without relevant text: {summary['queries_without_relevant_units']}/{summary['query_count']}",
         f"Empty queries: {summary['empty_queries']}/{summary['query_count']}",
+        (
+            f"Source Recall@5: {summary['source_recall_at_5']:.2%} | "
+            f"target >= {summary['source_recall_target']:.2%} | "
+            f"{'PASS' if summary['source_recall_passed'] else 'FAIL'}"
+        ),
         "Selected-query smoke tests do not establish a full-dataset pass.",
     ))
 
@@ -322,6 +424,9 @@ def main() -> int:
     take = sub.add_parser("capture", help="Retrieve and export the actual selected context.")
     take.add_argument("--dataset", choices=("development", "holdout"), default="development")
     take.add_argument("--query-id", action="append", default=[])
+    take.add_argument("--strategy", choices=("document", "topic"), default="document")
+    take.add_argument("--min-score", type=float, default=TOPIC_MIN_SCORE,
+                      help="Raw cross-encoder threshold for topic retrieval only (default -2).")
     take.add_argument("--export", required=True, type=Path)
     judge = sub.add_parser("judge", help="Review captured units with a local Ollama model.")
     judge.add_argument("--input", required=True, type=Path)
@@ -329,6 +434,10 @@ def main() -> int:
     judge.add_argument("--judge-model", default="qwen2.5:7b")
     judge.add_argument("--timeout", type=float, default=180)
     judge.add_argument("--resume", action="store_true", help="Continue an incomplete saved run from the same model.")
+    reuse = sub.add_parser("reuse", help="Reuse exact text judgments from a prior reviewed capture.")
+    reuse.add_argument("--input", required=True, type=Path)
+    reuse.add_argument("--reference", required=True, type=Path)
+    reuse.add_argument("--export", required=True, type=Path)
     manual = sub.add_parser("score", help="Score a complete set of human/assistant-reviewed labels offline.")
     manual.add_argument("--input", required=True, type=Path)
     manual.add_argument("--reviewer", required=True, help="Identify the reviewer/method honestly.")
@@ -336,9 +445,13 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.action == "capture":
-            pack = capture(args.dataset, args.query_id)
+            pack = capture(args.dataset, args.query_id, strategy=args.strategy, min_score=args.min_score)
             validate_pack(pack)
             write_json(args.export, pack)
+            recall = source_recall_summary(pack)
+            print(f"Source Recall@5: {recall['source_recall_at_5']:.2%} | "
+                  f"target >= {recall['source_recall_target']:.2%} | "
+                  f"{'PASS' if recall['source_recall_passed'] else 'FAIL'}")
             print(f"Saved {len(pack['cases'])} queries with original text: {args.export}")
             print("Capture only: context relevance has not yet been evaluated.")
             return 0
@@ -346,6 +459,27 @@ def main() -> int:
             raise ValueError("Use a different export path to preserve the original capture")
         pack = json.loads(args.input.read_text(encoding="utf-8"))
         validate_pack(pack)
+        if args.action == "reuse":
+            if args.reference.resolve() == args.export.resolve():
+                raise ValueError("Use a different export path to preserve the reference review")
+            reference = json.loads(args.reference.read_text(encoding="utf-8"))
+            coverage = reuse_review_labels(pack, reference)
+            review = {"method": "exact-text-review-reuse", **coverage}
+            output = {key: value for key, value in pack.items() if key not in {"summary", "review"}}
+            output["review"] = review
+            print(f"Exact labels reused: {coverage['matched_units']}")
+            print(f"New/unreviewed units: {coverage['unreviewed_units']}")
+            print(f"Previously relevant text-unit retention: {coverage['reference_positive_unit_retention']:.2%}")
+            if coverage["unreviewed_units"]:
+                write_json(args.export, output)
+                print(f"Review required; no semantic aggregate yet. Saved: {args.export}")
+                return 2
+            summary = summarize(pack)
+            output["summary"] = summary
+            write_json(args.export, output)
+            print(format_report(summary))
+            print(f"Saved reused review: {args.export}")
+            return 0 if summary["passed"] else 1
         if args.action == "judge":
             if not 0 < args.timeout <= 3600:
                 raise ValueError("Timeout must be positive and at most 3600 seconds")
@@ -388,6 +522,9 @@ def main() -> int:
             if not args.reviewer.strip():
                 raise ValueError("Reviewer identity is required")
             review = {"method": "saved-review-labels", "reviewer": args.reviewer, "independent_validation": "not asserted"}
+            previous = pack.get("review", {})
+            if previous.get("method") == "exact-text-review-reuse":
+                review["prior_exact_text_reuse"] = previous
         summary = summarize(pack)
         write_json(args.export, {**pack, "review": review, "summary": summary})
         print(f"Review method: {review['method']} ({review.get('model') or review.get('reviewer')})")

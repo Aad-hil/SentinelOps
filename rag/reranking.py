@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Sequence
+from math import isfinite
 from typing import Any, Protocol
 
 from rag.retrieval import RetrievalResult
@@ -135,4 +136,36 @@ def diversify_results(
         if len(selected) == top_k:
             break
 
+    return selected
+
+
+def select_adaptive_topics(
+    query: str,
+    candidates: Sequence[RetrievalResult],
+    reranker: Reranker,
+    *,
+    top_k: int = 5,
+    min_score: float = -2.0,
+) -> list[RetrievalResult]:
+    """Select at most top_k distinct high-scoring topic chunks.
+
+    Raw cross-encoder logits are not probabilities. The threshold is an
+    experiment parameter. No forced backfill and no per-source cap: multiple
+    topics in the same document may be needed to answer a multipart query.
+    """
+    if top_k <= 0 or not isfinite(min_score):
+        raise ValueError("Expected positive top_k and a finite minimum score")
+    ranked = rerank_results(query, candidates, reranker, top_k=max(1, len(candidates)))
+    if any(not isfinite(item.score) for item in ranked):
+        raise ValueError("Reranker returned nonfinite scores")
+    selected = []
+    seen: set[tuple[str, str]] = set()
+    for result in ranked:
+        key = (result.source, result.chunk_id)
+        if key in seen or result.score < min_score:
+            continue
+        selected.append(result)
+        seen.add(key)
+        if len(selected) == top_k:
+            break
     return selected

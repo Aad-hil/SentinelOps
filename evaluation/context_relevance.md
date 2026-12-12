@@ -45,6 +45,65 @@ Remove `--query-id` to capture 50 development queries, or use
 `--dataset holdout` for the 30 held-out queries. Keep the scope separate
 and do not change gates based on observed results.
 
+
+## Topic-focused adaptive retrieval experiment
+
+The default capture remains the 14-document baseline (44.82% macro
+relevance and 90.30% source Recall@5 on the saved assistant-reviewed
+development capture). It is not replaced by the experimental strategy.
+
+```powershell
+python -m evaluation.context_relevance capture --dataset development --strategy topic --min-score -2 --export topic_context_review.json
+```
+
+The topic strategy is deterministic, heading-aware sentence/list-item
+chunking, not an LLM-generated knowledge base. It indexes 89 complete
+text units from the same 14 documents (maximum 247 characters including
+headings). It retains title and section information, never emits heading-only
+chunks and does not cut an oversized statement mid-sentence. The same
+segmentation policy as the review metric is used; no relevance labels or
+gold questions are consulted when chunking or ranking.
+
+Keep the MPNet embedding model, 20 dense candidates and MiniLM-L12
+cross-encoder. Unlike the document configuration, rank at the topic level
+without constrained RRF or one-per-source diversification. Return at most
+five distinct chunks whose raw reranker score is at least -2. Multiple
+topics can originate from one document. A query with no qualifying topic
+returns empty rather than forcing irrelevant context. The threshold is a
+starting experimental value from earlier retrieval work, not a calibrated
+probability or proven optimal threshold.
+
+The capture now reports the unchanged labeled-source Recall@5 and its
+existing target (90% of the dataset-specific attainable ceiling), even
+before semantic review. Relevance must still be measured using the
+actual text. A high semantic relevance score with a failing source recall
+gate is a tradeoff, not a joint quality pass. A five-atomic-topic cap also
+cannot preserve every relevant sentence of broad/multi-part questions.
+
+### Reuse exact reviewed units without another LLM
+
+If the previous reviewed capture is available, optional offline reuse
+transfers only identical query/source/heading/text units. It is independent
+of the retrieval step and does not consult source relevance labels to
+decide semantic relevance.
+
+```powershell
+python -m evaluation.context_relevance reuse --input topic_context_review.json --reference context_reviewed.json --export topic_context_labeled.json
+```
+
+Changed or previously unseen units remain `null` labels. Review those before
+running the `score` command; incomplete labels cannot produce an aggregate.
+The reuse report also measures the fraction of distinct positively labeled
+units from the reference capture retained by the new selection. This is
+reference-context retention, not ground-truth evidence recall or answer
+completeness. All reused judgments inherit the original reviewer limitations.
+
+Compare on development first; validate the chosen configuration with
+separately reviewed holdout contexts. Do not tune on holdout or reuse
+development labels across datasets. The context threshold remains 80% and
+the original source recall threshold remains unchanged. The CLI score
+exit code is still the semantic gate; source recall is reported separately.
+
 ## Option A — offline review (recommended if local inference is slow)
 
 Review the capture's original query and every numbered text unit with its

@@ -2,6 +2,7 @@ import re
 from dataclasses import dataclass, field
 
 from rag.models import Document
+from rag.topic_chunking import markdown_topics
 
 
 @dataclass(frozen=True)
@@ -160,6 +161,8 @@ def chunk_documents(
 
     Document strategy emits one complete document per vector, intended for
     the short-document retrieval experiment. It bypasses size and overlap.
+    Topic strategy keeps one sentence/list item and its headings per vector;
+    it rejects an oversized intact unit instead of cutting it mid-statement.
     """
     if strategy == "document":
         return [
@@ -172,6 +175,31 @@ def chunk_documents(
             )
             for document in documents
         ]
+    if strategy == "topic":
+        # Preserve complete content units and their headings. Unlike section
+        # chunking there is no arbitrary overlapping character window.
+        if chunk_size <= 0:
+            raise ValueError("chunk_size must be greater than zero")
+        chunks = []
+        for document in documents:
+            for index, topic in enumerate(markdown_topics(document.content)):
+                if len(topic.content) > chunk_size:
+                    raise ValueError(
+                        f"{document.source}: topic exceeds chunk_size; "
+                        "increase the limit or split the source into complete statements"
+                    )
+                chunks.append(DocumentChunk(
+                    content=topic.content,
+                    source=document.source,
+                    category=document.category,
+                    chunk_id=f"{document.source}::topic-{index}",
+                    metadata={
+                        **document.metadata,
+                        "chunk_index": str(index),
+                        "topic_heading": topic.heading,
+                    },
+                ))
+        return chunks
     if strategy != "section":
         raise ValueError(f"Unknown chunking strategy: {strategy}")
 

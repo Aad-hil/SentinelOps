@@ -138,11 +138,11 @@ def build_evaluation_retriever(
     """Keep the local evaluation index isolated from the runtime Bedrock index."""
     from rag.retrieval import KnowledgeRetriever
 
-    if chunking_strategy not in {"section", "document"}:
+    if chunking_strategy not in {"section", "document", "topic"}:
         raise ValueError(f"Unknown chunking strategy: {chunking_strategy}")
     if backend == "bedrock":
         if chunking_strategy != "section":
-            raise ValueError("--chunking-strategy document requires the local backend")
+            raise ValueError("Non-section chunking requires the local backend")
         if embedding_model is not None:
             raise ValueError("--embedding-model is available only with the local backend")
         print("Embedding backend: Bedrock (existing Qdrant collection)")
@@ -313,9 +313,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--chunking-strategy",
-        choices=("section", "document"),
+        choices=("section", "document", "topic"),
         default="section",
-        help="Local indexing granularity: Markdown sections (default) or whole documents.",
+        help="Local indexing granularity: Markdown sections (default), whole documents, or topics.",
     )
     parser.add_argument(
         "--candidate-k", type=int, default=10,
@@ -338,7 +338,7 @@ def main() -> None:
     if args.embedding_backend != "local" and args.embedding_model is not None:
         parser.error("--embedding-model is available only with the local backend")
     if args.embedding_backend != "local" and args.chunking_strategy != "section":
-        parser.error("--chunking-strategy document requires the local backend")
+        parser.error("Non-section chunking requires the local backend")
     if args.candidate_k < 5:
         parser.error("--candidate-k must be at least 5")
     if args.max_per_source < 1:

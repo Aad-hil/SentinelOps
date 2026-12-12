@@ -80,6 +80,49 @@ actual text. A high semantic relevance score with a failing source recall
 gate is a tradeoff, not a joint quality pass. A five-atomic-topic cap also
 cannot preserve every relevant sentence of broad/multi-part questions.
 
+## Hierarchical parent-child retrieval experiment
+
+```powershell
+python -m evaluation.context_relevance capture --dataset development --strategy hierarchical --min-score -2 --export hierarchical_context_review.json
+```
+
+This is an optional development experiment, not a replacement for the
+deployed/default retriever. The parent stage uses the **unchanged
+full-document baseline**: 14 vectors, 20 dense candidates, MiniLM-L12
+reranking, one result per source, constrained RRF and top five documents.
+The child stage expands only the actual selected parent texts into the
+same heading-aware atomic topic units and reranks them in one batch with
+the same cross-encoder. It first selects the best qualifying child from
+each parent (sorted by child score), then adds the highest-scoring remaining
+qualifying topics, up to ten children total. This gives multipart questions
+more room while keeping narrow questions adaptive. The initial raw-score
+cutoff is -2, not a calibrated relevance probability. No qualifying child
+means that parent can be omitted, and no weak context is backfilled.
+
+The export keeps the full parent list for recall diagnostics but measures
+semantic context relevance **only on the returned child text**. Each selected
+child must exactly match a topic from an observed parent; both stages are
+included in the capture hash.
+
+- Parent Source Recall@5: distinct gold sources in the candidate parent list.
+- Final Source Recall@5: distinct gold sources represented in the first five
+  **actual selected children**. Coverage-first ordering represents qualifying
+  parents before additional topics. It is not simply the parent recall.
+- Final source recall (all returned topics) and parent source retention:
+  separate diagnostics, not evidence completeness scores.
+- Mean semantic context relevance: the same fixed 80% gate and zero-empty
+  requirement on the selected child units, plus the unchanged final
+  source Recall@5 target (89.03% on the full development dataset).
+
+No gold labels enter retrieval or child selection. The exact-label reuse
+command below can also score hierarchical children using the prior reviewed
+document capture; any unmatched text still needs review. Compare the
+previous reviewed full-document baseline (44.82% relevance and 90.30%
+source recall) and the topic experiment (67.37% source recall, semantic
+review pending). Real model results for the hierarchical experiment remain
+pending. A higher parent recall alone is not a successful final-context
+evaluation, and even ten short topics do not guarantee complete evidence.
+
 ### Reuse exact reviewed units without another LLM
 
 If the previous reviewed capture is available, optional offline reuse

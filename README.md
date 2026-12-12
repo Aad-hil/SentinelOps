@@ -404,6 +404,15 @@ The original document configuration remains available. Both source recall
 and independently reviewed text relevance are reported; see the guide
 for exact-text review reuse and coverage caveats.
 
+An additional hierarchical experiment keeps the original top-five parent
+document ranking, then reranks their child topics with coverage-first
+adaptive selection (up to ten short passages). Parent and final-context
+source recall are reported separately.
+
+```powershell
+python -m evaluation.context_relevance capture --dataset development --strategy hierarchical --min-score -2 --export hierarchical_context_review.json
+```
+
 ### Investigation output faithfulness
 
 [Root-cause faithfulness evaluation](evaluation/faithfulness.md) measures

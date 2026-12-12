@@ -43,13 +43,24 @@ CONFIG = {
 }
 OLLAMA_URL = "http://127.0.0.1:11434/api/chat"
 TOPIC_MIN_SCORE = -2.0
+HIERARCHICAL_CHILD_LIMIT = 10
 
 
 def configuration(strategy: str, min_score: float = TOPIC_MIN_SCORE) -> dict:
     if strategy == "document":
         return dict(CONFIG)
-    if strategy != "topic" or not isfinite(min_score):
-        raise ValueError("Expected document or topic strategy and finite score threshold")
+    if strategy not in {"topic", "hierarchical"} or not isfinite(min_score):
+        raise ValueError("Expected document, topic or hierarchical strategy and finite score threshold")
+    if strategy == "hierarchical":
+        return {
+            **CONFIG,
+            "chunking_strategy": "hierarchical",
+            "parent_index_strategy": "document",
+            "child_chunking_strategy": "topic",
+            "child_selection": "threshold-coverage-first",
+            "max_child_contexts": HIERARCHICAL_CHILD_LIMIT,
+            "adaptive_min_score": float(min_score),
+        }
     return {
         **CONFIG,
         "chunking_strategy": "topic",
@@ -86,12 +97,20 @@ def _digest(value: Any) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def make_case(question: dict, results: Sequence[Any]) -> dict:
-    contexts = [
+def _captured_contexts(results: Sequence[Any]) -> list[dict]:
+    return [
         {"rank": rank, "source": result.source, "chunk_id": result.chunk_id, "content": result.content}
         for rank, result in enumerate(results, start=1)
     ]
+
+
+def make_case(question: dict, results: Sequence[Any], *, parents: Sequence[Any] | None = None) -> dict:
+    contexts = _captured_contexts(results)
     data = {"id": question["id"], "query": question["query"], "contexts": contexts}
+    if parents is not None:
+        # Include exact parent text in the fingerprint; parent recall is
+        # measured from these actual candidates, not inferred from children.
+        data["parent_contexts"] = _captured_contexts(parents)
     return {
         **data, "content_sha256": _digest(data),
         "units": text_units(contexts), "labels": None,
@@ -102,6 +121,7 @@ def capture(
     dataset: str, query_ids: Sequence[str], *, strategy: str = "document",
     min_score: float = TOPIC_MIN_SCORE,
 ) -> dict:
+    from rag.hierarchical import select_hierarchical_topics
     from rag.reranking import LocalCrossEncoderReranker, select_adaptive_topics
     from scripts.evaluate_retrieval import (
         build_evaluation_retriever,
@@ -119,12 +139,13 @@ def capture(
         questions = [question for question in questions if question["id"] in query_ids]
     retriever = build_evaluation_retriever(
         "local", PROJECT_ROOT / "knowledge", embedding_model=config["embedding_model"],
-        chunking_strategy=config["chunking_strategy"],
+        chunking_strategy=config.get("parent_index_strategy", config["chunking_strategy"]),
     )
     reranker = LocalCrossEncoderReranker(model_name=config["reranker_model"], device="cpu")
     cases = []
     for question in questions:
         candidates = retriever.retrieve(question["query"], top_k=config["candidate_k"])
+        parents = None
         if strategy == "topic":
             selected = select_adaptive_topics(
                 question["query"], candidates, reranker, top_k=config["top_k"],
@@ -136,8 +157,16 @@ def capture(
                 max_per_source=config["max_per_source"],
             )
             selected = fuse_top_k(baseline, diversified)
-        cases.append(make_case(question, selected))
-        print(f"Captured {question['id']}: {len(selected)} contexts", flush=True)
+            if strategy == "hierarchical":
+                parents = selected
+                selected = select_hierarchical_topics(
+                    question["query"], parents, reranker,
+                    max_contexts=config["max_child_contexts"],
+                    min_score=config["adaptive_min_score"],
+                )
+        cases.append(make_case(question, selected, parents=parents))
+        parent_note = f" from {len(parents)} parents" if parents is not None else ""
+        print(f"Captured {question['id']}: {len(selected)} contexts{parent_note}", flush=True)
     return {
         "schema_version": SCHEMA_VERSION, "rubric": RUBRIC, "dataset": dataset,
         "scope": "selected" if query_ids else "full",
@@ -166,7 +195,7 @@ def validate_pack(pack: dict) -> None:
     for case in cases:
         contexts = case["contexts"]
         if (
-            len(contexts) > config["top_k"]
+            len(contexts) > config.get("max_child_contexts", config["top_k"])
             or [item["rank"] for item in contexts] != list(range(1, len(contexts) + 1))
             or len({(item["source"], item["chunk_id"]) for item in contexts}) != len(contexts)
             or (strategy == "document" and len({item["source"] for item in contexts}) != len(contexts))
@@ -175,11 +204,36 @@ def validate_pack(pack: dict) -> None:
         ):
             raise ValueError(f"{case['id']}: invalid captured context list")
         canonical = {key: case[key] for key in ("id", "query", "contexts")}
+        if strategy == "hierarchical":
+            parents = case["parent_contexts"]
+            if (
+                len(parents) > config["top_k"]
+                or [item["rank"] for item in parents] != list(range(1, len(parents) + 1))
+                or len({parent["source"] for parent in parents}) != len(parents)
+                or any(not all(isinstance(item[key], str) and item[key].strip()
+                               for key in ("source", "chunk_id", "content")) for item in parents)
+            ):
+                raise ValueError(f"{case['id']}: invalid captured parent list")
+            expected_children = {
+                (parent["source"], f"{parent['source']}::topic-{index}"): topic.content
+                for parent in parents
+                for index, topic in enumerate(markdown_topics(parent["content"]))
+            }
+            if any(expected_children.get((item["source"], item["chunk_id"])) != item["content"]
+                   for item in contexts):
+                raise ValueError(f"{case['id']}: child content not derived from captured parent")
+            # Selection emits one qualifying child per source before extras.
+            first_sources = {item["source"] for item in contexts}
+            if len({item["source"] for item in contexts[:len(first_sources)]}) != len(first_sources):
+                raise ValueError(f"{case['id']}: child ordering violates source coverage-first policy")
+            canonical["parent_contexts"] = parents
+        elif "parent_contexts" in case:
+            raise ValueError(f"{case['id']}: unexpected parent contexts")
         if _digest(canonical) != case["content_sha256"] or text_units(contexts) != case["units"]:
             raise ValueError(f"{case['id']}: stale or modified captured content")
         if contexts and not case["units"]:
             raise ValueError(f"{case['id']}: nonempty retrieval contains no evaluable text")
-        if strategy == "topic" and any(len(markdown_topics(item["content"])) != 1 for item in contexts):
+        if strategy in {"topic", "hierarchical"} and any(len(markdown_topics(item["content"])) != 1 for item in contexts):
             raise ValueError(f"{case['id']}: topic chunks must contain exactly one text unit")
 
 
@@ -345,20 +399,71 @@ def source_recall_summary(pack: dict) -> dict:
     """Measure distinct golden source recall with the existing fixed-k gate."""
     path = HOLDOUT_CASES_PATH if pack["dataset"] == "holdout" else CASES_PATH
     relevant = {item["id"]: set(item["relevant_sources"]) for item in json.loads(path.read_text(encoding="utf-8"))}
-    k = pack["retrieval_config"]["top_k"]
+    config = pack["retrieval_config"]
+    k = config["top_k"]
     scores = {
         case["id"]: recall_at_k([ctx["source"] for ctx in case["contexts"]], relevant[case["id"]], k)
         for case in pack["cases"]
     }
     ceiling = recall_ceiling_at_k([relevant[case["id"]] for case in pack["cases"]], k)
     score = mean(scores.values())
-    return {
+    summary = {
         "source_recall_at_5": score,
         "source_recall_target": ceiling * RECALL_TARGET_FRACTION,
         "source_recall_ceiling": ceiling,
         "source_recall_passed": meets_ceiling_target(score, ceiling, RECALL_TARGET_FRACTION),
         "per_query_source_recall": scores,
     }
+    if config["chunking_strategy"] == "hierarchical":
+        parent_scores = {
+            case["id"]: recall_at_k([ctx["source"] for ctx in case["parent_contexts"]], relevant[case["id"]], k)
+            for case in pack["cases"]
+        }
+        parent_score = mean(parent_scores.values())
+        all_scores = {
+            case["id"]: len({ctx["source"] for ctx in case["contexts"]} & relevant[case["id"]])
+            / len(relevant[case["id"]])
+            for case in pack["cases"]
+        }
+        parent_count = sum(len(case["parent_contexts"]) for case in pack["cases"])
+        retained_count = sum(len({ctx["source"] for ctx in case["contexts"]}) for case in pack["cases"])
+        summary.update({
+            "parent_source_recall_at_5": parent_score,
+            "parent_source_recall_passed": meets_ceiling_target(parent_score, ceiling, RECALL_TARGET_FRACTION),
+            "per_query_parent_source_recall": parent_scores,
+            "final_source_recall_all": mean(all_scores.values()),
+            "parent_source_count": parent_count,
+            "retained_parent_source_count": retained_count,
+            "parent_source_retention": retained_count / parent_count if parent_count else 0.0,
+            "source_recall_drop": parent_score - score,
+        })
+    return summary
+
+
+def format_recall(summary: dict) -> list[str]:
+    target = summary["source_recall_target"]
+    lines = []
+    if "parent_source_recall_at_5" in summary:
+        lines.append(
+            f"Parent Source Recall@5: {summary['parent_source_recall_at_5']:.2%} | target >= {target:.2%} | "
+            f"{'PASS' if summary['parent_source_recall_passed'] else 'FAIL'}"
+        )
+        prefix = "Final "
+    else:
+        prefix = ""
+    lines.append(
+        f"{prefix}Source Recall@5: {summary['source_recall_at_5']:.2%} | target >= {target:.2%} | "
+        f"{'PASS' if summary['source_recall_passed'] else 'FAIL'}"
+    )
+    if prefix:
+        lines.extend((
+            f"Final source recall (all returned topics): {summary['final_source_recall_all']:.2%}",
+            (
+                f"Parent sources retained: {summary['retained_parent_source_count']}/{summary['parent_source_count']} "
+                f"({summary['parent_source_retention']:.2%})"
+            ),
+        ))
+    return lines
 
 
 def summarize(pack: dict) -> dict:
@@ -409,11 +514,7 @@ def format_report(summary: dict) -> str:
         f"Average returned contexts: {summary['average_returned_contexts']:.2f}",
         f"Queries without relevant text: {summary['queries_without_relevant_units']}/{summary['query_count']}",
         f"Empty queries: {summary['empty_queries']}/{summary['query_count']}",
-        (
-            f"Source Recall@5: {summary['source_recall_at_5']:.2%} | "
-            f"target >= {summary['source_recall_target']:.2%} | "
-            f"{'PASS' if summary['source_recall_passed'] else 'FAIL'}"
-        ),
+        *format_recall(summary),
         "Selected-query smoke tests do not establish a full-dataset pass.",
     ))
 
@@ -424,9 +525,9 @@ def main() -> int:
     take = sub.add_parser("capture", help="Retrieve and export the actual selected context.")
     take.add_argument("--dataset", choices=("development", "holdout"), default="development")
     take.add_argument("--query-id", action="append", default=[])
-    take.add_argument("--strategy", choices=("document", "topic"), default="document")
+    take.add_argument("--strategy", choices=("document", "topic", "hierarchical"), default="document")
     take.add_argument("--min-score", type=float, default=TOPIC_MIN_SCORE,
-                      help="Raw cross-encoder threshold for topic retrieval only (default -2).")
+                      help="Raw cross-encoder threshold for topic/hierarchical retrieval (default -2).")
     take.add_argument("--export", required=True, type=Path)
     judge = sub.add_parser("judge", help="Review captured units with a local Ollama model.")
     judge.add_argument("--input", required=True, type=Path)
@@ -449,9 +550,9 @@ def main() -> int:
             validate_pack(pack)
             write_json(args.export, pack)
             recall = source_recall_summary(pack)
-            print(f"Source Recall@5: {recall['source_recall_at_5']:.2%} | "
-                  f"target >= {recall['source_recall_target']:.2%} | "
-                  f"{'PASS' if recall['source_recall_passed'] else 'FAIL'}")
+            print("\n".join(format_recall(recall)))
+            print(f"Average returned contexts: {mean(len(case['contexts']) for case in pack['cases']):.2f}")
+            print(f"Empty retrievals: {sum(not case['contexts'] for case in pack['cases'])}/{len(pack['cases'])}")
             print(f"Saved {len(pack['cases'])} queries with original text: {args.export}")
             print("Capture only: context relevance has not yet been evaluated.")
             return 0

@@ -123,6 +123,49 @@ review pending). Real model results for the hierarchical experiment remain
 pending. A higher parent recall alone is not a successful final-context
 evaluation, and even ten short topics do not guarantee complete evidence.
 
+## Query decomposition experiment
+
+The paired answer smoke test exposed a specific failure: neither the original
+document ranking nor the hierarchical -6 ranking retrieved the traffic-spike
+or rollback runbook for the multi-part question. A new opt-in strategy
+decomposes distinct information needs before retrieval instead of changing the
+chunk size or relaxing the final five-document budget.
+
+```powershell
+python -m evaluation.context_relevance capture --dataset development --strategy decomposed --decomposition-model qwen2.5:7b --query-id db-cpu-001 --query-id cache-003 --query-id gold-multihop-001 --export decomposed_context_smoke.json
+```
+
+An installed local Ollama model receives **only the original question**. It
+returns zero focused queries for a single need or two to three standalone
+queries for a multi-part question. A list of metrics is not by itself a reason
+to split. The JSON schema and output bounds are validated; malformed or timed
+out responses fail closed. Decomposition may still be semantically wrong:
+inspect the actual subqueries. No gold sources, expected answers, corpus
+contents or review labels enter this generation step.
+
+Retrieve the original query with the existing MPNet/MiniLM-L12 document
+ranker and constrained RRF. Each focused query uses the same local retriever,
+20-candidate cap, reranker and top-five distinct-source ranking. Reserve the
+first not-yet-selected document from each focused ranking, then fill remaining
+slots from the original ranking, preserving source uniqueness. Zero focused
+queries reproduce the original ranking exactly. This coverage-first merger
+does not compare raw cross-encoder scores from different questions. The final
+context still contains at most five whole documents (not five per subquery).
+
+The trace stores actual subqueries, original ranking, and focused rankings;
+validation replays the selection and checks source text consistency.
+Recall is evaluated on the final five documents, with original-query recall
+and change reported separately. For the multi-part question, which has eight
+labeled sources, the fixed top-five ceiling remains 5/8. The strategy may
+improve evidence diversity without increasing overall source recall or
+answer completeness; real model results are needed.
+
+The smoke test selects three deliberately chosen questions, not the entire
+development set. New text units require semantic review; reuse only exact
+known labels. Keep the production/default retrieval unchanged, evaluate
+full development and then held-out queries before adopting changes. The
+[answer relevance guide](answer_relevance.md) shows the paired comparison.
+
 ### Reuse exact reviewed units without another LLM
 
 If the previous reviewed capture is available, optional offline reuse

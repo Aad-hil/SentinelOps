@@ -79,6 +79,27 @@ all `--query-id` options and use a new export path (100 local calls for
 50 paired development queries). Keep the 30-query holdout evaluation
 separate using holdout context captures; freeze configurations before it.
 
+### Compare query decomposition without repeating baseline generation
+
+Capture the same three questions with the decomposed strategy described in
+[context relevance](context_relevance.md#query-decomposition-experiment).
+Use the previous answer smoke export as an answer reference:
+
+```powershell
+python -m evaluation.answer_relevance capture --input context_review.json --input decomposed_context_smoke.json --reference answer_relevance_smoke.json --model qwen2.5:7b --query-id db-cpu-001 --query-id cache-003 --query-id gold-multihop-001 --export answer_decomposition_smoke.json
+```
+
+The exact original-query ranked documents in the decomposition trace must
+match the document baseline. Reference answers are reused only when the
+dataset, generation configuration, retrieval configuration, question ID and
+context hash match. The existing verbatim output and finish reason are
+retained, with provenance and cleared semantic labels. Three matching
+baseline outputs mean only three new answer-generation calls. A mismatched
+reference is rejected rather than silently used. If the original answer
+export is unavailable, omit `--reference` to regenerate both variants.
+Resume interrupted capture with `--resume`, as before. This remains an
+evaluation-only experiment, and it does not assert that decomposition wins.
+
 ## 2. Review and score offline
 
 In the generated JSON, each `variants[].answers[].result` contains the

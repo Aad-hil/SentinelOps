@@ -431,6 +431,23 @@ Semantic judgments can be reviewed and scored offline; no LLM judge, gold
 answer leakage, paid inference, or model-based scoring is required. See
 the guide for the review rubric and full-dataset workflow.
 
+### RAG retrieval experiment: query decomposition
+
+A bounded local-model decomposition step targets distinct information needs
+in complex questions. Focused retrieval rankings reserve one distinct
+document each; remaining slots use the original ranking, within the existing
+five-document budget. The actual subqueries and rankings are exported for
+replay and review.
+
+```powershell
+python -m evaluation.context_relevance capture --dataset development --strategy decomposed --query-id db-cpu-001 --query-id cache-003 --query-id gold-multihop-001 --export decomposed_context_smoke.json
+```
+
+Compare answers with the previous baseline using the exact-output reuse
+option documented in the [answer relevance guide](evaluation/answer_relevance.md#compare-query-decomposition-without-repeating-baseline-generation).
+The experiment requires local Ollama but no external API and does not
+change the deployed retrieval path. Actual benchmark results remain pending.
+
 ### Investigation output faithfulness
 
 [Root-cause faithfulness evaluation](evaluation/faithfulness.md) measures

@@ -62,6 +62,8 @@ def _source_capture(pack: dict, query_ids: Sequence[str]) -> dict:
         keys = ["id", "query", "contexts", "content_sha256", "units"]
         if "parent_contexts" in case:
             keys.append("parent_contexts")
+        if "decomposition_trace" in case:
+            keys.append("decomposition_trace")
         cases.append({**{k: case[k] for k in keys}, "labels": None})
     ids = [case["id"] for case in cases]
     if wanted and set(ids) != wanted:
@@ -191,6 +193,10 @@ def validate_answer_capture(pack: dict) -> None:
             if any(child["parent_contexts"] != parent["contexts"]
                    for child, parent in zip(capture["cases"], document["cases"], strict=True)):
                 raise ValueError("Hierarchical parents differ from the document baseline")
+        if document is not None and capture["retrieval_config"]["chunking_strategy"] == "decomposed":
+            if any(child["decomposition_trace"]["baseline_contexts"] != parent["contexts"]
+                   for child, parent in zip(capture["cases"], document["cases"], strict=True)):
+                raise ValueError("Decomposition baseline differs from the document baseline")
         if any(case.get("labels") is not None for case in capture["cases"]):
             raise ValueError("Source capture must not include semantic labels")
         answers = variant["answers"]
@@ -226,6 +232,38 @@ def resume_capture(saved: dict, planned: dict) -> dict:
     if "summary" in saved or "review" in saved:
         raise ValueError("Resume a raw capture, not a scored review")
     return saved
+
+
+def reuse_generated_answers(pack: dict, reference: dict) -> int:
+    """Copy actual output only for an identical question, model and retrieval capture."""
+    validate_answer_capture(pack)
+    validate_answer_capture(reference)
+    if pack["dataset"] != reference["dataset"] or pack["generation"] != reference["generation"]:
+        raise ValueError("Reference must use the same dataset and generation configuration")
+    known = {}
+    for variant in reference["variants"]:
+        config = _digest(variant["capture"]["retrieval_config"])
+        for case, entry in zip(variant["capture"]["cases"], variant["answers"], strict=True):
+            if entry["result"] is not None:
+                known[(config, case["id"], case["content_sha256"])] = (variant["variant_id"], entry["result"])
+    count = 0
+    for variant in pack["variants"]:
+        config = _digest(variant["capture"]["retrieval_config"])
+        for case, entry in zip(variant["capture"]["cases"], variant["answers"], strict=True):
+            if entry["result"] is not None:
+                continue
+            match = known.get((config, case["id"], case["content_sha256"]))
+            if match is None:
+                continue
+            source_variant, result = match
+            copied = make_result(case, pack["generation"], result)
+            # Retain separately attributed provenance but do not copy semantic labels.
+            copied["reused_from"] = {
+                "variant_id": source_variant, "answer_sha256": result["answer_sha256"],
+            }
+            entry["result"] = copied
+            count += 1
+    return count
 
 
 def write_json(path: Path, pack: dict) -> None:
@@ -352,6 +390,7 @@ def main() -> int:
     capture.add_argument("--model", default="qwen2.5:7b")
     capture.add_argument("--timeout", type=float, default=600)
     capture.add_argument("--resume", action="store_true")
+    capture.add_argument("--reference", type=Path, help="Reuse actual answers from an exact matching prior capture.")
     capture.add_argument("--export", type=Path, required=True)
     score = sub.add_parser("score", help="Score completed saved semantic reviews offline.")
     score.add_argument("--input", type=Path, required=True)
@@ -360,7 +399,9 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.action == "capture":
-            if any(p.resolve() == args.export.resolve() for p in args.input):
+            if any(p.resolve() == args.export.resolve() for p in args.input) or (
+                args.reference is not None and args.reference.resolve() == args.export.resolve()
+            ):
                 raise ValueError("Use a separate answer export path")
             planned = prepare_capture(
                 [json.loads(p.read_text(encoding="utf-8-sig")) for p in args.input],
@@ -372,6 +413,12 @@ def main() -> int:
                 if args.export.exists():
                     raise ValueError("Export already exists; choose a new file or use --resume")
                 pack = planned
+                if args.reference is not None:
+                    reference = json.loads(args.reference.read_text(encoding="utf-8-sig"))
+                    reused = reuse_generated_answers(pack, reference)
+                    if not reused:
+                        raise ValueError("No exact generated answer matched the reference")
+                    print(f"Reused {reused} previously generated answers; semantic labels remain unreviewed.")
             capture_answers(pack, args.export, args.timeout)
             print(f"Saved {len(pack['variants'])} variants, {len(pack['query_ids'])} queries each: {args.export}")
             print("Capture only: no semantic score until the generated answers are reviewed.")
@@ -394,3 +441,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

@@ -158,7 +158,10 @@ def test_judge_calibration_rejects_unsupported_claim_that_gets_full_credit():
         check_judge(Mock())
 
 
-@pytest.mark.parametrize("failed_control", ["control-causal-overclaim", "control-causal-supported"])
+@pytest.mark.parametrize("failed_control", [
+    "control-causal-overclaim", "control-causal-supported",
+    "control-tentative-supported", "control-tentative-unsupported",
+])
 def test_calibration_rejects_both_causal_error_directions(failed_control, capsys):
     results = []
     for case, expected in calibration_cases():
@@ -184,7 +187,7 @@ def test_calibration_accepts_correct_evidence_grounding():
     ]
     with patch("evaluation.faithfulness.judge_case", side_effect=results):
         assert check_judge(Mock()) == tuple(results)
-    assert len(results) == 5
+    assert len(results) == 7
 
 
 def test_local_metric_factory_enables_strict_unsupported_claim_handling():
@@ -278,6 +281,9 @@ def test_actual_deepeval_metric_with_stubbed_structured_judge():
     assert "Deployment caused high CPU." in prompt_map["Verdicts"]
     assert "NOT sufficient for yes" in prompt_map["Verdicts"]
     assert "controlled intervention" in prompt_map["Verdicts"]
+    assert "even if hedged" in prompt_map["Verdicts"]
+    assert "do not upgrade it to a proven cause" in prompt_map["Verdicts"]
+    assert "Preserve modal language" in prompt_map["Claims"]
     for observation in case.evidence:
         assert observation in prompt_map["Verdicts"]
 
@@ -303,6 +309,7 @@ def test_cli_selected_export_records_evidence_and_failed_gate(tmp_path, capsys):
     assert not payload["passed"]
     assert payload["scope"] == "selected"
     assert payload["judge_strategy"] == "recorded-evidence-2-stage"
+    assert payload["calibration_version"] == "causal-and-tentative-v2"
     assert payload["max_output_tokens"] == 512
     assert payload["results"][0]["case"]["evidence"] == list(case.evidence)
 
@@ -320,6 +327,8 @@ def test_faithfulness_receives_incident_002_database_observations():
     pytest.importorskip("langgraph")
     (case,) = collect_cases(["INC-002"])
     assert case.hypothesis_id == "H1"
+    assert "may have introduced" in case.statement
+    assert case.statement.startswith("Candidate explanation:")
     context = "\n".join(case.evidence)
     assert "db_primary_cpu_percent=99" in context
     assert "db_query_latency_ms=1120" in context

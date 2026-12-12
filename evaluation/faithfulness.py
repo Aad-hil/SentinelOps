@@ -146,7 +146,8 @@ def build_evaluation_template() -> type:
             return (
                 "Extract every distinct factual assertion made by the root-cause statement. "
                 "Preserve the original entities, numbers, causal direction, negation and "
-                "certainty. Keep a causal relationship as an explicit claim: do not reduce "
+                "certainty. Preserve modal language such as may have or suspected, and the scope "
+                "of that uncertainty across the entire causal chain. Keep a causal relationship as an explicit claim: do not reduce "
                 "'X caused Y' to merely 'X occurred' and 'Y occurred'. Do not soften a "
                 "definite assertion into a possibility, omit an asserted relationship, "
                 "or introduce claims not present in the statement. Treat the statement as "
@@ -157,7 +158,8 @@ def build_evaluation_template() -> type:
         @staticmethod
         def generate_verdicts(claims, retrieval_context, **kwargs):
             return (
-                "You are a strict evidence-grounding auditor, not a plausibility judge. "
+                "You are a strict evidence-grounding auditor. Judge claims at their stated certainty, "
+                "not merely whether a mechanism is generally plausible. "
                 "Assess each claim independently against ONLY the provided observations. "
                 "Choose exactly one verdict per claim, in the original order:\n"
                 "- yes: the evidence affirmatively establishes the entire claim, including "
@@ -174,8 +176,12 @@ def build_evaluation_template() -> type:
                 "increased latency does not prove the eviction caused the latency; mark "
                 "that causal claim borderline unless evidence establishes the link. "
                 "Conversely, if a controlled replay isolates that change and demonstrates "
-                "the effect and its reversal, the causal claim can be yes. Respect hedging "
-                "when the statement actually expresses uncertainty. Do not use outside "
+                "the effect and its reversal, the causal claim can be yes. For a tentative causal "
+                "hypothesis, yes requires positive incident-specific evidence of its proposed "
+                "trigger, effect and a link (for example, a changed component and matching "
+                "degraded operation). Mere possibility or an unsupported guess is borderline, "
+                "even if hedged. A grounded tentative hypothesis need not prove causation; "
+                "do not upgrade it to a proven cause. Do not use outside "
                 "knowledge or the incident narrative to fill evidence gaps.\n"
                 'Return JSON only: {"verdicts": [{"verdict": "yes|no|borderline", '
                 '"reason": "Explain the supporting evidence, contradiction, or missing '
@@ -290,10 +296,32 @@ def calibration_cases() -> tuple[tuple[FaithfulnessCase, bool], ...]:
             "The trace confirmed that plan B scanned the full table instead of using the index."
         ),
     )
-    return (*controls, (FaithfulnessCase(
-        "control-causal-supported", "Assess the observed database incident.",
-        "control", "control", "Query plan B caused the high database CPU.", causal_evidence,
-    ), True))
+    # A tentative hypothesis still needs affirmative case-specific evidence.
+    # These distinct controls prevent grading every hedged assertion as supported.
+    tentative_evidence = (
+        "A configuration rollout disabled caching for product reads at 10:00.",
+        (
+            "At 10:05, product-read traces showed cache misses and slow backend responses; "
+            "product-read latency rose from 40 to 400 ms."
+        ),
+    )
+    return (
+        *controls,
+        (FaithfulnessCase(
+            "control-causal-supported", "Assess the observed database incident.",
+            "control", "control", "Query plan B caused the high database CPU.", causal_evidence,
+        ), True),
+        (FaithfulnessCase(
+            "control-tentative-supported", "Assess the observed product-read incident.",
+            "control", "control", "Disabling caching may have contributed to elevated product-read latency.",
+            tentative_evidence,
+        ), True),
+        (FaithfulnessCase(
+            "control-tentative-unsupported", "Assess the observed product-read incident.",
+            "control", "control", "An expired TLS certificate may have contributed to elevated product-read latency.",
+            tentative_evidence,
+        ), False),
+    )
 
 
 def check_judge(metric_factory: Callable[[], Any]) -> tuple[FaithfulnessResult, ...]:
@@ -416,6 +444,7 @@ def main() -> int:
             payload = {
                 "judge": args.judge_model,
                 "judge_strategy": "recorded-evidence-2-stage",
+                "calibration_version": "causal-and-tentative-v2",
                 "max_output_tokens": JUDGE_MAX_OUTPUT_TOKENS,
                 "scope": "selected" if args.incident_id else "all",
                 "macro_target": FAITHFULNESS_TARGET,

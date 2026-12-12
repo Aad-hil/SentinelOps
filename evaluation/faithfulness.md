@@ -5,6 +5,9 @@ adjudication, not a free-form LLM-generated RAG answer. This benchmark scores
 the selected hypothesis statement exactly as presented by the investigation
 graph, including cases where the statement is marked a candidate. It does
 not change the hypothesis, confidence, recovery plan, or production pipeline.
+The production hypothesis statements explicitly describe candidate explanations,
+not confirmed causal conclusions. Confidence and ranking are heuristic evidence
+scores; they are not proof of a causal relationship.
 
 ## Test case construction
 
@@ -38,7 +41,11 @@ that its score matches the extracted yes/no/borderline verdicts.
 Incident-specific judge prompts preserve the original causal relationship and
 certainty during claim extraction and require affirmative evidence for a
 supported verdict.
-Temporal sequence, correlation and a lack of contradictions are insufficient.
+Temporal sequence, correlation and a lack of contradictions are insufficient
+for definite causation. A tentative explanation still requires affirmative
+incident-specific support for the proposed trigger, effect, and link. Mere
+hedging is not a way to earn credit; a supported candidate is not a confirmed
+root cause.
 
 ### CPU-friendly evaluation
 
@@ -63,14 +70,16 @@ Since the evaluated output is the leading root-cause statement, treat all
 its factual claims as critical. The second gate is deliberately stricter
 than the mean. Pooled (micro) claim support is also reported.
 Missing observed evidence earns zero, incomplete or malformed judge results
-cannot pass. Each run first checks five calibration examples: an explicitly
+cannot pass. Each run first checks seven calibration examples: an explicitly
 supported reading, a contradictory reading, an unsupported claim, and a
 causation claim backed only by temporal correlation, plus a causal claim
-established by a controlled replay and reversal. Failure of these
+established by a controlled replay and reversal. Two additional controls
+check a supported tentative hypothesis and an unsupported tentative hypothesis.
+Failure of these
 controls aborts scoring rather than silently switching judges.
 
 The score depends on the judge's claim extraction and semantic assessment.
-Five controls are a sanity check, not proof that the judge is reliable on
+Seven controls are a sanity check, not proof that the judge is reliable on
 every incident. Review the exported observations and unsupported claims
 manually, especially causal conclusions. This measures grounding against
 collected evidence, not real-world incident causation or ground-truth

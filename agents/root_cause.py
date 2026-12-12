@@ -31,31 +31,33 @@ class Hypothesis:
     causal_relationships: tuple[CausalEvidenceRelationship, ...] = ()
 
 
-# Generic causal patterns; these are not benchmark ground truth.
+# Generic causal hypotheses, not established causes or benchmark ground truth.
+# The ranker assigns support and confidence heuristically; even a strong candidate
+# must not be described as a confirmed causal conclusion.
 _HYPOTHESES = (
-    ("H1", "A recent deployment introduced a database-impacting change that caused primary database saturation.",
+    ("H1", "A recent deployment may have introduced a database-impacting change contributing to primary database saturation.",
      ("deployment", "query", "database", "cpu", "saturation")),
-    ("H2", "A traffic or request-volume spike overloaded database capacity, reduced available headroom, and caused the observed errors.",
+    ("H2", "A traffic or request-volume spike may have overloaded database capacity, reduced available headroom, and contributed to the observed errors.",
      ("traffic", "request", "load", "queue", "request_rate")),
-    ("H3", "A network or downstream dependency problem increased request latency and caused failures.",
+    ("H3", "A network or downstream dependency problem may have increased request latency and contributed to failures.",
      ("network", "downstream", "latency", "timeout")),
-    ("H4", "A primary database connection-capacity problem exhausted available connections and caused request failures.",
+    ("H4", "A primary database connection-capacity problem may have exhausted available connections and contributed to request failures.",
      ("connection", "pool", "capacity", "connection_utilization", "connection_errors")),
-    ("H5", "A database query regression or slow query caused lock contention, resource pressure, or unusually slow queries.",
+    ("H5", "A database query regression or slow query may have caused lock contention, resource pressure, or unusually slow queries.",
      ("query", "lock", "contention", "query_latency", "slow")),
-    ("H6", "A schema or database migration overlapped with peak query workload and caused database resource contention and connection saturation.",
+    ("H6", "A schema or database migration may have overlapped with peak query workload and contributed to database resource contention and connection saturation.",
      ("schema", "migration", "alter", "contention")),
-    ("H7", "A database primary failure, version/configuration issue, or unstable failover caused service disruption.",
+    ("H7", "A database primary failure, version/configuration issue, or unstable failover may have contributed to service disruption.",
      ("primary", "failover", "crash", "health")),
-    ("H8", "A database migration or configuration, version, or permission regression caused database insert/write operations to fail.",
+    ("H8", "A database migration or configuration, version, or permission regression may have caused database insert/write operations to fail.",
      ("permission", "permissions", "configuration", "version", "insert")),
-    ("H9", "A new API data shape caused an expensive database write transaction and query/resource pressure, resulting in latency and timeouts.",
+    ("H9", "A new API data shape may have caused an expensive database write transaction and query/resource pressure, contributing to latency and timeouts.",
      ("write", "transaction", "expensive", "write_latency", "timeout")),
-    ("H10", "High request volume amplified database queries, causing database replication lag and stale or unavailable replica data.",
+    ("H10", "High request volume may have amplified database queries, contributing to database replication lag and stale or unavailable replica data.",
      ("replication", "lag", "replica")),
-    ("H11", "An infrastructure or data-store upgrade introduced resource contention, degraded database queries, and caused dependent timeouts.",
+    ("H11", "An infrastructure or data-store upgrade may have introduced resource contention, degraded database queries, and contributed to dependent timeouts.",
      ("upgrade", "data-store", "resource_contention", "version")),
-    ("H12", "An inefficient database query triggered by API or background workload caused queue or webhook backlog and latency.",
+    ("H12", "An inefficient database query triggered by API or background workload may have contributed to queue or webhook backlog and latency.",
      ("queue", "background", "webhook", "backlog", "inefficient")),
 )
 
@@ -418,7 +420,7 @@ def generate_hypotheses(state: InvestigationState) -> list[Hypothesis]:
         hypotheses.append(
             Hypothesis(
                 hypothesis_id=hypothesis_id,
-                statement=statement,
+                statement=f"Candidate explanation: {statement}",
                 supporting_evidence=supporting_sources,
                 contradicting_evidence=tuple(item.source for item in contradictions),
                 confidence=round(confidence, 3),

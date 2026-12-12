@@ -356,3 +356,13 @@ def test_database_queue_pressure_is_not_a_background_workload_trigger():
     assert _trigger_evidence_strength("H12", items) == 0.0
     items.append(EvidenceItem("log:worker", "log", "background job queue growing"))
     assert _causal_chain("H12", items)[0] == 1.0
+
+
+def test_hypotheses_do_not_present_candidates_as_confirmed_causes():
+    state = build_investigation_graph().invoke({"evidence": build_incident_002_evidence()})
+    assert len(state["hypotheses"]) == 12
+    for hypothesis in state["hypotheses"]:
+        assert hypothesis.statement.startswith("Candidate explanation: ")
+        assert "may have" in hypothesis.statement
+    assert state["adjudication"].hypothesis_id == "H1"
+    assert state["investigation_status"] == "awaiting_human_approval"

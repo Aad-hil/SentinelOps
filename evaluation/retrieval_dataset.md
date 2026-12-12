@@ -86,6 +86,19 @@ source-level experiment, run:
 python -m scripts.evaluate_retrieval --framework deepeval --summary-only --max-per-source 1
 ```
 
+To compare a 768-dimensional local MPNet model against the default
+384-dimensional MiniLM, use the same diversification cap and candidate pool
+in both runs:
+
+```powershell
+python -m scripts.evaluate_retrieval --framework deepeval --summary-only --max-per-source 1 --embedding-model sentence-transformers/all-mpnet-base-v2
+```
+
+The model's actual output dimension determines the new in-memory collection
+size, so every run indexes the corpus using the same model as its queries.
+The first use of a different model downloads its weights. Higher dimension
+does not guarantee better precision; compare measured results.
+
 Optionally increase `--candidate-k` (e.g. 20) to explore the impact of candidate
 pool size. Change one setting at a time and keep the relevance labels and
 thresholds fixed. A one-chunk-per-source cap can improve source coverage

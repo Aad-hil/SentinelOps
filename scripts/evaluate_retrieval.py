@@ -87,11 +87,18 @@ def print_results(label: str, results: list, relevant: set[str]) -> None:
         print(f"   {marker}{rank}. {result.score:.4f} | {result.source}")
 
 
-def build_evaluation_retriever(backend: str, knowledge_root: Path):
+def build_evaluation_retriever(
+    backend: str,
+    knowledge_root: Path,
+    *,
+    embedding_model: str | None = None,
+):
     """Keep the local evaluation index isolated from the runtime Bedrock index."""
     from rag.retrieval import KnowledgeRetriever
 
     if backend == "bedrock":
+        if embedding_model is not None:
+            raise ValueError("--embedding-model is available only with the local backend")
         print("Embedding backend: Bedrock (existing Qdrant collection)")
         return KnowledgeRetriever()
     if backend != "local":
@@ -99,12 +106,14 @@ def build_evaluation_retriever(backend: str, knowledge_root: Path):
 
     from qdrant_client import QdrantClient
 
-    from rag.embeddings import LocalEmbeddingProvider
+    from rag.embeddings import DEFAULT_LOCAL_MODEL, LocalEmbeddingProvider
     from rag.indexer import index_knowledge
     from rag.vector_store import QdrantVectorStore
 
     print("Loading local embedding model (first use may download weights)...")
-    provider = LocalEmbeddingProvider()
+    provider = LocalEmbeddingProvider(
+        model_name=DEFAULT_LOCAL_MODEL if embedding_model is None else embedding_model
+    )
     store = QdrantVectorStore(
         client=QdrantClient(":memory:"),
         collection_name="sentinelops_eval_local",
@@ -168,6 +177,10 @@ def main() -> None:
         help="Local CPU embeddings and a fresh in-memory index (default), or Bedrock.",
     )
     parser.add_argument(
+        "--embedding-model",
+        help="Local Sentence Transformers model ID or path (default: all-MiniLM-L6-v2).",
+    )
+    parser.add_argument(
         "--candidate-k", type=int, default=10,
         help="Number of candidates to retrieve and rerank (default: 10).",
     )
@@ -176,6 +189,8 @@ def main() -> None:
         help="Maximum chunks per document in diversified results (default: 2).",
     )
     args = parser.parse_args()
+    if args.embedding_backend != "local" and args.embedding_model is not None:
+        parser.error("--embedding-model is available only with the local backend")
     if args.candidate_k < 5:
         parser.error("--candidate-k must be at least 5")
     if args.max_per_source < 1:
@@ -195,7 +210,11 @@ def main() -> None:
 
     cases = json.loads(CASES_PATH.read_text(encoding="utf-8"))
     queries = [case["query"] for case in cases]
-    retriever = build_evaluation_retriever(args.embedding_backend, PROJECT_ROOT / "knowledge")
+    retriever = build_evaluation_retriever(
+        args.embedding_backend,
+        PROJECT_ROOT / "knowledge",
+        embedding_model=args.embedding_model,
+    )
     print("Loading local cross-encoder reranker (first use may download weights)...")
     reranker = LocalCrossEncoderReranker(device="cpu")
     candidate_k = args.candidate_k

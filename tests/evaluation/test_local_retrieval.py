@@ -2,40 +2,68 @@
 
 from unittest.mock import patch
 
-from rag.embeddings import LocalEmbeddingProvider
+import pytest
+
+from rag.embeddings import DEFAULT_LOCAL_MODEL, LocalEmbeddingProvider
 from scripts.evaluate_retrieval import build_evaluation_retriever
 
 
 class FakeSentenceModel:
+    def __init__(self, dimension=3):
+        self.dimension = dimension
+
     def get_embedding_dimension(self):
-        return 3
+        return self.dimension
 
     def encode(self, texts, **kwargs):
         return [
-            [1.0, 0.0, 0.0] if "database" in text.lower() else [0.0, 1.0, 0.0]
+            ([1.0, 0.0] if "database" in text.lower() else [0.0, 1.0])
+            + [0.0] * (self.dimension - 2)
             for text in texts
         ]
 
 
-def test_local_index_and_retrieval_without_bedrock_or_qdrant_server(tmp_path):
+@pytest.mark.parametrize(
+    ("model_name", "dimension"),
+    [(None, 384), ("sentence-transformers/all-mpnet-base-v2", 768)],
+)
+def test_local_index_and_retrieval_without_bedrock_or_qdrant_server(
+    tmp_path, model_name, dimension
+):
     knowledge = tmp_path / "knowledge"
     runbooks = knowledge / "runbooks"
     runbooks.mkdir(parents=True)
     (runbooks / "database.md").write_text("# Database\nCheck CPU.", encoding="utf-8")
     (runbooks / "network.md").write_text("# Network\nCheck DNS.", encoding="utf-8")
-    provider = LocalEmbeddingProvider(model=FakeSentenceModel())
+    expected_model = model_name or DEFAULT_LOCAL_MODEL
+    provider = LocalEmbeddingProvider(
+        model_name=expected_model, model=FakeSentenceModel(dimension)
+    )
     with (
-        patch("rag.embeddings.LocalEmbeddingProvider", return_value=provider),
+        patch("rag.embeddings.LocalEmbeddingProvider", return_value=provider) as factory,
         patch("rag.retrieval.BedrockEmbeddingProvider", side_effect=AssertionError("AWS")),
         patch("rag.indexer.BedrockEmbeddingProvider", side_effect=AssertionError("AWS")),
     ):
-        retriever = build_evaluation_retriever("local", knowledge)
+        retriever = build_evaluation_retriever(
+            "local", knowledge, embedding_model=model_name
+        )
+        factory.assert_called_once_with(model_name=expected_model)
         results = retriever.retrieve("database", top_k=2)
     try:
         assert retriever.embedding_provider is provider
-        assert retriever.vector_store.dimension == 3
+        assert retriever.vector_store.dimension == dimension
         assert retriever.vector_store.collection_name == "sentinelops_eval_local"
         assert results[0].source == "runbooks/database.md"
         assert len(results) == 2
     finally:
         retriever.vector_store.client.close()
+
+
+def test_custom_local_model_is_rejected_for_bedrock(tmp_path):
+    with (
+        patch("rag.retrieval.BedrockEmbeddingProvider", side_effect=AssertionError("AWS")),
+        pytest.raises(ValueError, match="only with the local backend"),
+    ):
+        build_evaluation_retriever(
+            "bedrock", tmp_path, embedding_model="sentence-transformers/all-mpnet-base-v2"
+        )

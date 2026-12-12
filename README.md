@@ -428,6 +428,16 @@ parameters of real tool calls on the same 18 offline cases. It uses a
 python -m evaluation.tool_arguments --export tool_argument_results.json
 ```
 
+### Investigation tool execution
+
+[Tool execution success rate](evaluation/tool_execution.md) measures actual
+normal returns versus raised exceptions across the 18 offline cases, with
+a 95% healthy-path target and separate timeout/backend-error detection controls.
+
+```powershell
+python -m evaluation.tool_execution --export tool_execution_results.json
+```
+
 ## Benchmark provenance
 
 The benchmark contains controlled synthetic scenarios. Several scenarios are synthetic reconstructions of facts described in public GitHub availability reports; the repository explicitly labels their provenance and does not include private GitHub telemetry.

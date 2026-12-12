@@ -1,7 +1,9 @@
 from simulator.evidence import EvidenceBundle
 from simulator.models import LogEvent, MetricPoint, TraceSpan
+from tools.call_tracking import tracked_tool
 
 
+@tracked_tool
 def query_logs(evidence: EvidenceBundle, *, level: str | None = None) -> list[LogEvent]:
     """Return incident logs, optionally filtered by log level."""
     logs = list(evidence.logs)
@@ -11,6 +13,7 @@ def query_logs(evidence: EvidenceBundle, *, level: str | None = None) -> list[Lo
     return logs
 
 
+@tracked_tool
 def query_metrics(
     evidence: EvidenceBundle,
     *,
@@ -26,6 +29,7 @@ def query_metrics(
     return metrics
 
 
+@tracked_tool
 def query_traces(
     evidence: EvidenceBundle,
     *,

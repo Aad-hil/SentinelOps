@@ -404,6 +404,20 @@ python -m evaluation.faithfulness_review --export faithfulness_review_results.js
 The bundled review is a preliminary ChatGPT evidence audit, pending independent
 human verification; its reproducible scores are not calibrated DeepEval scores.
 
+### Investigation tool selection
+
+[Tool selection accuracy](evaluation/tool_selection.md) compares actual
+unique read-only tool calls against explicit expected sets on 15 benchmark
+incidents and three conditional-path controls, with a 95% exact-match gate.
+No LLM or external services are needed.
+
+```powershell
+python -m evaluation.tool_selection --export tool_selection_results.json
+```
+
+This evaluates the current deterministic routing, not autonomous LLM decisions
+or tool argument correctness.
+
 ## Benchmark provenance
 
 The benchmark contains controlled synthetic scenarios. Several scenarios are synthetic reconstructions of facts described in public GitHub availability reports; the repository explicitly labels their provenance and does not include private GitHub telemetry.

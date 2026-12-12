@@ -1,7 +1,9 @@
 from simulator.evidence import EvidenceBundle
 from simulator.models import DeploymentEvent
+from tools.call_tracking import tracked_tool
 
 
+@tracked_tool
 def get_recent_deployments(
     evidence: EvidenceBundle,
     *,
@@ -20,6 +22,7 @@ def get_recent_deployments(
     return sorted(deployments, key=lambda deployment: deployment.timestamp, reverse=True)
 
 
+@tracked_tool
 def get_deployment_changes(
     evidence: EvidenceBundle,
     version: str,

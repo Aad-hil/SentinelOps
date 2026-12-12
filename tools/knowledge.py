@@ -1,6 +1,8 @@
 from rag.retrieval import KnowledgeRetriever, RetrievalResult
+from tools.call_tracking import tracked_tool
 
 
+@tracked_tool
 def search_knowledge(
     retriever: KnowledgeRetriever,
     query: str,

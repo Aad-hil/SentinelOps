@@ -413,6 +413,24 @@ source recall are reported separately.
 python -m evaluation.context_relevance capture --dataset development --strategy hierarchical --min-score -2 --export hierarchical_context_review.json
 ```
 
+### RAG triad: answer relevance
+
+[Answer relevance evaluation](evaluation/answer_relevance.md) compares actual
+local-model answers generated from frozen retrieval captures, using an
+evaluation-only knowledge-QA harness (not the incident investigation API).
+The gate is at least 85% mean answer relevance with zero empty or unanswered
+questions; answer completeness and truncation are reported separately.
+
+```powershell
+python -m evaluation.answer_relevance capture --input context_review.json --input context_minus6.json --model qwen2.5:7b --query-id db-cpu-001 --query-id cache-003 --query-id gold-multihop-001 --export answer_relevance_smoke.json
+```
+
+This reuses captured context, makes one local generation call per variant and
+question, persists completed answers, and supports `--resume` on timeout.
+Semantic judgments can be reviewed and scored offline; no LLM judge, gold
+answer leakage, paid inference, or model-based scoring is required. See
+the guide for the review rubric and full-dataset workflow.
+
 ### Investigation output faithfulness
 
 [Root-cause faithfulness evaluation](evaluation/faithfulness.md) measures

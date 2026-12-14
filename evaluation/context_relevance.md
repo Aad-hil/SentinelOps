@@ -136,10 +136,14 @@ python -m evaluation.context_relevance capture --dataset development --strategy 
 ```
 
 An installed local Ollama model receives **only the original question**. It
-returns zero focused queries for a single need or two to three standalone
+is asked for zero focused queries for a single need or two to three standalone
 queries for a multi-part question. A list of metrics is not by itself a reason
-to split. The JSON schema and output bounds are validated; malformed or timed
-out responses fail closed. Decomposition may still be semantically wrong:
+to split. The local model may instead emit one valid query or repeat
+an original/duplicate query. Normalize exact repeats; when fewer than two
+distinct focused queries remain, explicitly retain the original ranking.
+Do not treat a single rewrite as decomposition. The JSON schema, string
+types and output bounds are validated; malformed or timed-out responses
+still fail closed, with the affected question ID printed on invalid output. Decomposition may still be semantically wrong:
 inspect the actual subqueries. No gold sources, expected answers, corpus
 contents or review labels enter this generation step.
 

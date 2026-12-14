@@ -48,6 +48,40 @@ def validate_subqueries(query: str, subqueries: object) -> list[str]:
     return [item.strip() for item in subqueries]
 
 
+def normalize_model_subqueries(query: str, subqueries: object) -> list[str]:
+    """Normalize model output; only two or more distinct focused queries split.
+
+    A single valid question is not a decomposition. Preserve the original
+    ranking instead of silently substituting a rewrite. Remove exact
+    normalized duplicates and the original query; never invent replacements,
+    truncate oversized lists, or turn malformed output into a successful run.
+    The stored trace still contains only canonical effective queries.
+    """
+    if not isinstance(subqueries, list):
+        raise ValueError(f"Decomposition subqueries must be an array; got {type(subqueries).__name__}")
+    if len(subqueries) > MAX_SUBQUERIES:
+        raise ValueError(f"Decomposition returned {len(subqueries)} subqueries; maximum is {MAX_SUBQUERIES}")
+    for index, item in enumerate(subqueries, 1):
+        if not isinstance(item, str) or not item.strip() or len(item) > 600:
+            raise ValueError(f"Decomposition subquery {index} must be a nonempty string of at most 600 characters")
+
+    seen = {" ".join(query.casefold().split())}
+    distinct = []
+    for item in subqueries:
+        normalized = " ".join(item.casefold().split())
+        if normalized not in seen:
+            distinct.append(item.strip())
+            seen.add(normalized)
+    if len(distinct) < 2:
+        if subqueries:
+            print(f"  Decomposition returned {len(distinct)} distinct focused queries; "
+                  "using the original query unchanged.", flush=True)
+        return []
+    if len(distinct) != len(subqueries):
+        print(f"  Decomposition removed {len(subqueries) - len(distinct)} duplicate/original queries.", flush=True)
+    return validate_subqueries(query, distinct)
+
+
 def decompose_ollama(query: str, *, model: str, timeout: float) -> list[str]:
     """One local structured generation call, independent of golds and retrieval."""
     if not isfinite(timeout) or not 0 < timeout <= 3600:
@@ -81,7 +115,7 @@ def decompose_ollama(query: str, *, model: str, timeout: float) -> list[str]:
     parsed = json.loads(raw["message"]["content"])
     if not isinstance(parsed, dict) or set(parsed) != {"subqueries"}:
         raise ValueError("Invalid local decomposition schema")
-    return validate_subqueries(query, parsed["subqueries"])
+    return normalize_model_subqueries(query, parsed["subqueries"])
 
 
 def select_sources(

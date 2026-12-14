@@ -185,9 +185,13 @@ def capture(
         else:
             selected = rank_documents(question["query"], candidates)
             if strategy == "decomposed":
-                subqueries = decompose_ollama(
-                    question["query"], model=decomposition_model, timeout=decomposition_timeout,
-                )
+                print(f"Decomposing {question['id']}...", flush=True)
+                try:
+                    subqueries = decompose_ollama(
+                        question["query"], model=decomposition_model, timeout=decomposition_timeout,
+                    )
+                except (ValueError, TypeError, KeyError) as exc:
+                    raise ValueError(f"{question['id']}: invalid decomposition output: {exc}") from exc
                 focused = [
                     rank_documents(subquery, retriever.retrieve(subquery, top_k=config["candidate_k"]))
                     for subquery in subqueries
@@ -769,4 +773,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-

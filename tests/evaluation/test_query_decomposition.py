@@ -23,7 +23,9 @@ from evaluation.context_relevance import (
     source_recall_summary,
     validate_pack,
 )
-from rag.query_decomposition import decompose_ollama, select_sources, validate_subqueries
+from rag.query_decomposition import (
+    decompose_ollama, normalize_model_subqueries, select_sources, validate_subqueries,
+)
 
 Q = "gold-multihop-001"
 ORIGINAL = [
@@ -93,6 +95,42 @@ class DecompositionTests(unittest.TestCase):
                         ["", "B"], ["A", "B", "C", "D"], ["A", 2]]:
             with self.assertRaises(ValueError):
                 validate_subqueries("Original?", invalid)
+
+    def test_model_output_single_question_uses_original_ranking(self):
+        for supplied in ([], ["Single rewritten query?"], ["  Original?  "],
+                         ["One?", " one? "], ["Original?", "One?"]):
+            with self.subTest(supplied=supplied):
+                self.assertEqual(normalize_model_subqueries("Original?", supplied), [])
+
+    def test_model_output_removes_exact_duplicate_and_original_queries(self):
+        self.assertEqual(
+            normalize_model_subqueries("Original?", ["Original?", " First? ", "Second?"]),
+            ["First?", "Second?"],
+        )
+        self.assertEqual(
+            normalize_model_subqueries("Original?", ["A?", " a? ", "B?"]),
+            ["A?", "B?"],
+        )
+
+    def test_model_output_malformed_still_fails_closed(self):
+        for invalid in (None, "A?", {"query": "A?"}, [""], [123],
+                        ["A?", "B?", "C?", "D?"], ["x" * 601]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                normalize_model_subqueries("Original?", invalid)
+
+    @patch("rag.query_decomposition.build_opener")
+    def test_actual_local_response_single_question_is_normalized(self, opener):
+        raw = {
+            "done": True, "done_reason": "stop", "model": "qwen2.5:7b",
+            "message": {"content": json.dumps({"subqueries": ["One focused question?"]})},
+        }
+        cm = MagicMock()
+        cm.__enter__.return_value = io.StringIO(json.dumps(raw))
+        opener.return_value.open.return_value = cm
+        self.assertEqual(
+            decompose_ollama("A single information need?", model="qwen2.5:7b", timeout=2),
+            [],
+        )
 
     @patch("rag.query_decomposition.build_opener")
     def test_local_model_receives_only_question(self, opener):

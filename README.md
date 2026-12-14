@@ -475,6 +475,22 @@ python -m evaluation.faithfulness_review --export faithfulness_review_results.js
 The bundled review is a preliminary ChatGPT evidence audit, pending independent
 human verification; its reproducible scores are not calibrated DeepEval scores.
 
+### Agent trajectory correctness (LangSmith)
+
+[Agent trajectory evaluation](evaluation/agent_trajectory.md) measures the exact
+ordered sequence of actual successful agent-node events across 18 synthetic
+cases. It supports local evaluation and an optional LangSmith experiment with
+custom code feedback, without a separate model judge.
+
+```powershell
+python -m evaluation.agent_trajectory --export agent_trajectory_results.json
+python -m evaluation.agent_trajectory --langsmith --export agent_trajectory_langsmith.json
+```
+
+This is a deterministic dry-run workflow regression metric, not a measure of
+live incident recovery or autonomous planning. Human approval and tool metrics
+are evaluated separately.
+
 ### Investigation tool selection
 
 [Tool selection accuracy](evaluation/tool_selection.md) compares actual

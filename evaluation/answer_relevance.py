@@ -193,7 +193,7 @@ def validate_answer_capture(pack: dict) -> None:
             if any(child["parent_contexts"] != parent["contexts"]
                    for child, parent in zip(capture["cases"], document["cases"], strict=True)):
                 raise ValueError("Hierarchical parents differ from the document baseline")
-        if document is not None and capture["retrieval_config"]["chunking_strategy"] == "decomposed":
+        if document is not None and capture["retrieval_config"]["chunking_strategy"] in {"decomposed", "selective"}:
             if any(child["decomposition_trace"]["baseline_contexts"] != parent["contexts"]
                    for child, parent in zip(capture["cases"], document["cases"], strict=True)):
                 raise ValueError("Decomposition baseline differs from the document baseline")
@@ -286,11 +286,20 @@ def write_json(path: Path, pack: dict) -> None:
 def capture_answers(
     pack: dict, path: Path, timeout: float,
     generate: Callable[[dict, dict, float], dict] = generate_ollama,
+    *, reuse_identical_prompts: bool = False,
 ) -> None:
     if not isfinite(timeout) or not 0 < timeout <= 3600:
         raise ValueError("Timeout must be positive and at most 3600 seconds")
     validate_answer_capture(pack)
     write_json(path, pack)
+    # Reuse only byte-equivalent model requests for the same question. The
+    # trace may differ, so recalculate the answer fingerprint for its own capture.
+    known = {}
+    if reuse_identical_prompts:
+        for variant in pack["variants"]:
+            for case, entry in zip(variant["capture"]["cases"], variant["answers"], strict=True):
+                if entry["result"] is not None:
+                    known[(case["id"], _digest(request_body(case, pack["generation"])))] = (variant["variant_id"], entry["result"])
     # Interleave variants so a timeout still leaves completed comparison pairs.
     for index, query_id in enumerate(pack["query_ids"]):
         for variant in pack["variants"]:
@@ -298,9 +307,20 @@ def capture_answers(
             if entry["result"] is not None:
                 continue
             case = variant["capture"]["cases"][index]
-            print(f"Generating {variant['variant_id']} / {query_id}...", flush=True)
-            raw = generate(case, pack["generation"], timeout)
-            entry["result"] = make_result(case, pack["generation"], raw)
+            key = (case["id"], _digest(request_body(case, pack["generation"])))
+            match = known.get(key) if reuse_identical_prompts else None
+            if match is not None:
+                origin, raw = match
+                result = make_result(case, pack["generation"], raw)
+                result["reused_from"] = {"variant_id": origin, "answer_sha256": raw["answer_sha256"]}
+                print(f"Reusing identical prompt for {variant['variant_id']} / {query_id}", flush=True)
+            else:
+                print(f"Generating {variant['variant_id']} / {query_id}...", flush=True)
+                raw = generate(case, pack["generation"], timeout)
+                result = make_result(case, pack["generation"], raw)
+                if reuse_identical_prompts:
+                    known[key] = (variant["variant_id"], result)
+            entry["result"] = result
             write_json(path, pack)
 
 
@@ -390,6 +410,8 @@ def main() -> int:
     capture.add_argument("--model", default="qwen2.5:7b")
     capture.add_argument("--timeout", type=float, default=600)
     capture.add_argument("--resume", action="store_true")
+    capture.add_argument("--reuse-identical-prompts", action="store_true",
+                         help="Reuse generated output for identical ordered model inputs within this capture.")
     capture.add_argument("--reference", type=Path, help="Reuse actual answers from an exact matching prior capture.")
     capture.add_argument("--export", type=Path, required=True)
     score = sub.add_parser("score", help="Score completed saved semantic reviews offline.")
@@ -419,7 +441,8 @@ def main() -> int:
                     if not reused:
                         raise ValueError("No exact generated answer matched the reference")
                     print(f"Reused {reused} previously generated answers; semantic labels remain unreviewed.")
-            capture_answers(pack, args.export, args.timeout)
+            capture_answers(pack, args.export, args.timeout,
+                            reuse_identical_prompts=args.reuse_identical_prompts)
             print(f"Saved {len(pack['variants'])} variants, {len(pack['query_ids'])} queries each: {args.export}")
             print("Capture only: no semantic score until the generated answers are reviewed.")
             return 0

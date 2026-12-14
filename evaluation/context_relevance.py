@@ -24,6 +24,7 @@ from evaluation.retrieval_metrics import (
 from rag.query_decomposition import (
     DECOMPOSITION_MODEL,
     decomposition_config,
+    eligible_for_decomposition,
     select_sources,
     validate_subqueries,
 )
@@ -58,15 +59,15 @@ def configuration(
 ) -> dict:
     if strategy == "document":
         return dict(CONFIG)
-    if strategy == "decomposed":
+    if strategy in {"decomposed", "selective"}:
         return {
-            **CONFIG, "chunking_strategy": "decomposed",
+            **CONFIG, "chunking_strategy": strategy,
             "parent_index_strategy": "document", "fusion": "subquery-coverage-first",
             "per_query_fusion": "constrained-rrf",
-            "decomposition": decomposition_config(decomposition_model),
+            "decomposition": decomposition_config(decomposition_model, selective=strategy == "selective"),
         }
     if strategy not in {"topic", "hierarchical"} or not isfinite(min_score):
-        raise ValueError("Expected document, topic, hierarchical or decomposed strategy and finite score threshold")
+        raise ValueError("Expected document, topic, hierarchical, decomposed or selective strategy and finite score threshold")
     if strategy == "hierarchical":
         return {
             **CONFIG,
@@ -184,11 +185,12 @@ def capture(
             )
         else:
             selected = rank_documents(question["query"], candidates)
-            if strategy == "decomposed":
+            if strategy in {"decomposed", "selective"}:
                 print(f"Decomposing {question['id']}...", flush=True)
                 try:
                     subqueries = decompose_ollama(
                         question["query"], model=decomposition_model, timeout=decomposition_timeout,
+                        **({"selective": True} if strategy == "selective" else {}),
                     )
                 except (ValueError, TypeError, KeyError) as exc:
                     raise ValueError(f"{question['id']}: invalid decomposition output: {exc}") from exc
@@ -238,6 +240,8 @@ def _validate_decomposition_trace(case: dict, config: dict) -> None:
     if set(trace) != {"subqueries", "baseline_contexts", "rankings"}:
         raise ValueError(f"{case['id']}: invalid decomposition trace")
     queries = validate_subqueries(case["query"], trace["subqueries"])
+    if config["chunking_strategy"] == "selective" and queries and not eligible_for_decomposition(case["query"]):
+        raise ValueError(f"{case['id']}: ineligible question was decomposed")
     rankings = trace["rankings"]
     if queries != trace["subqueries"] or [r["query"] for r in rankings] != queries:
         raise ValueError(f"{case['id']}: mismatched subquery rankings")
@@ -294,7 +298,7 @@ def validate_pack(pack: dict) -> None:
             len(contexts) > config.get("max_child_contexts", config["top_k"])
             or [item["rank"] for item in contexts] != list(range(1, len(contexts) + 1))
             or len({(item["source"], item["chunk_id"]) for item in contexts}) != len(contexts)
-            or (strategy in {"document", "decomposed"} and len({item["source"] for item in contexts}) != len(contexts))
+            or (strategy in {"document", "decomposed", "selective"} and len({item["source"] for item in contexts}) != len(contexts))
             or any(not all(isinstance(item[key], str) and item[key].strip() for key in ("source", "chunk_id", "content"))
                    for item in contexts)
         ):
@@ -325,7 +329,7 @@ def validate_pack(pack: dict) -> None:
             canonical["parent_contexts"] = parents
         elif "parent_contexts" in case:
             raise ValueError(f"{case['id']}: unexpected parent contexts")
-        if strategy == "decomposed":
+        if strategy in {"decomposed", "selective"}:
             trace = case["decomposition_trace"]
             _validate_decomposition_trace(case, config)
             canonical["decomposition_trace"] = trace
@@ -539,7 +543,7 @@ def source_recall_summary(pack: dict) -> dict:
             "parent_source_retention": retained_count / parent_count if parent_count else 0.0,
             "source_recall_drop": parent_score - score,
         })
-    if config["chunking_strategy"] == "decomposed":
+    if config["chunking_strategy"] in {"decomposed", "selective"}:
         baseline_scores = {
             case["id"]: recall_at_k(
                 [ctx["source"] for ctx in case["decomposition_trace"]["baseline_contexts"]],
@@ -653,7 +657,7 @@ def main() -> int:
     take = sub.add_parser("capture", help="Retrieve and export the actual selected context.")
     take.add_argument("--dataset", choices=("development", "holdout"), default="development")
     take.add_argument("--query-id", action="append", default=[])
-    take.add_argument("--strategy", choices=("document", "topic", "hierarchical", "decomposed"), default="document")
+    take.add_argument("--strategy", choices=("document", "topic", "hierarchical", "decomposed", "selective"), default="document")
     take.add_argument("--min-score", type=float, default=TOPIC_MIN_SCORE,
                       help="Raw cross-encoder threshold for topic/hierarchical retrieval (default -2).")
     take.add_argument("--decomposition-model", default=DECOMPOSITION_MODEL)

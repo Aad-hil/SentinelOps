@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 from math import isfinite
 from urllib.request import ProxyHandler, Request, build_opener
@@ -22,13 +23,44 @@ DECOMPOSITION_PROMPT = (
 )
 
 
-def decomposition_config(model: str = DECOMPOSITION_MODEL) -> dict:
+# Conservative routing: look for a secondary explicit question or action, not
+# a list of metrics, entities or alternative hypotheses.
+_EXPLICIT_REQUEST = re.compile(
+    r"(?:[?;]|\band\b|\bthen\b)\s*(?:also\s+)?"
+    r"(?:how|what|which|why|when|where|whether)\b|"
+    r"(?:[?;]|,|\band\b|\bthen\b)\s*(?:also\s+)?"
+    r"(?:"
+    r"validate|verify|exclude|rule out|decide|determine|compare|check|"
+    r"assess|identify|explain|evaluate|correlate|investigate|confirm|"
+    r"recommend|describe|establish|diagnose|choose|prioritize)\b",
+    re.IGNORECASE,
+)
+
+
+def eligible_for_decomposition(query: str) -> bool:
+    """Conservative query-only gate; false negatives intentionally use baseline."""
+    return bool(_EXPLICIT_REQUEST.search(query.strip()))
+
+
+SELECTIVE_PROMPT_VERSION = "sentinelops-selective-decomposition-v1"
+SELECTIVE_PROMPT = DECOMPOSITION_PROMPT + (
+    " Split ONLY when the user explicitly requests two or three independently"
+    " answerable tasks, each with a different evidence need. A single diagnosis,"
+    " comparison, causal explanation, or checklist (even with multiple symptoms,"
+    " signals, metrics, or named systems) is one task. Do not invent intermediate"
+    " investigative tasks. If unsure, return an empty array. Preserve any shared"
+    " incident conditions in each focused question."
+)
+
+
+def decomposition_config(model: str = DECOMPOSITION_MODEL, *, selective: bool = False) -> dict:
     if not isinstance(model, str) or not model.strip() or "cloud" in model.lower():
         raise ValueError("Choose an installed local Ollama decomposition model")
     return {
         "model": model,
-        "prompt_version": DECOMPOSITION_PROMPT_VERSION,
-        "system_prompt": DECOMPOSITION_PROMPT,
+        "prompt_version": SELECTIVE_PROMPT_VERSION if selective else DECOMPOSITION_PROMPT_VERSION,
+        "system_prompt": SELECTIVE_PROMPT if selective else DECOMPOSITION_PROMPT,
+        **({"routing": "explicit-secondary-request-v1"} if selective else {}),
         "max_subqueries": MAX_SUBQUERIES,
         "options": {"temperature": 0, "seed": 42, "num_ctx": 4096, "num_predict": 256},
     }
@@ -82,11 +114,13 @@ def normalize_model_subqueries(query: str, subqueries: object) -> list[str]:
     return validate_subqueries(query, distinct)
 
 
-def decompose_ollama(query: str, *, model: str, timeout: float) -> list[str]:
+def decompose_ollama(query: str, *, model: str, timeout: float, selective: bool = False) -> list[str]:
     """One local structured generation call, independent of golds and retrieval."""
     if not isfinite(timeout) or not 0 < timeout <= 3600:
         raise ValueError("Decomposition timeout must be positive and at most 3600 seconds")
-    cfg = decomposition_config(model)
+    cfg = decomposition_config(model, selective=selective)
+    if selective and not eligible_for_decomposition(query):
+        return []
     body = {
         "model": model, "stream": False, "options": cfg["options"],
         "messages": [

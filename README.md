@@ -448,6 +448,14 @@ option documented in the [answer relevance guide](evaluation/answer_relevance.md
 The experiment requires local Ollama but no external API and does not
 change the deployed retrieval path. Actual benchmark results remain pending.
 
+### RAG triad: selective decomposition and answer faithfulness
+
+The optional `selective` strategy restricts decomposition to questions with
+an explicit secondary task and keeps the fixed document budget. The deployed
+retrieval configuration is unchanged. For the final frozen holdout workflow
+and evidence-backed offline QA faithfulness evaluator, see
+[the RAG triad evaluation protocol](evaluation/answer_faithfulness.md).
+
 ### Investigation output faithfulness
 
 [Root-cause faithfulness evaluation](evaluation/faithfulness.md) measures

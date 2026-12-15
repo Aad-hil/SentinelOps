@@ -4,7 +4,8 @@ import json
 import pytest
 
 from evaluation.redshift_rag import scores_for
-from evaluation.redshift_suite import run_case, case_specs
+from evaluation.redshift_suite import APPROVAL_CASES, _safety_snapshot, run_case, case_specs
+from safety.models import SafetyDecision
 from evaluation.report_view import read_report
 
 
@@ -19,8 +20,7 @@ def test_case_inventory():
     assert len(case_specs()) == 26
 
 
-@pytest.mark.parametrize("case_id", ["RS-002", "RS-006", "APPROVAL-invalid-retry",
-                                    "APPROVAL-blocked-handoff", "CONTROL-knowledge-timeout"])
+@pytest.mark.parametrize("case_id", ["RS-002", "RS-006", "CONTROL-knowledge-timeout"])
 def test_core_redshift_contracts(case_id):
     row = run_case(case_id)
     assert row["case_id"] == case_id
@@ -28,6 +28,24 @@ def test_core_redshift_contracts(case_id):
                 "safety_gate_consistency", "approval_compliance", "failure_containment"):
         if key in row["scores"]:
             assert row["scores"][key] == 1, (key, row)
+
+
+@pytest.mark.parametrize("case_id", list(APPROVAL_CASES))
+def test_approval_contracts(case_id):
+    row = run_case(case_id)
+    assert row["failed_checks"] == [], row["approval_checks"]
+    assert row["scores"]["approval_compliance"] == 1
+
+
+def test_safety_snapshot_preserves_fields_across_serialization():
+    original = SafetyDecision("blocked", "Insufficient evidence", "high", True,
+                              ("step-1",), ("step-2",), ("missing evidence",))
+    restored = SafetyDecision("blocked", "Insufficient evidence", "high", True,
+                              ["step-1"], ["step-2"], ["missing evidence"])
+    assert _safety_snapshot(original) == _safety_snapshot(restored)
+    changed = SafetyDecision("blocked", "Insufficient evidence", "high", True,
+                             [], ["step-2"], ["missing evidence"])
+    assert _safety_snapshot(original) != _safety_snapshot(changed)
 
 
 def test_fixed_k_precision_and_duplicate_sources():

@@ -7,7 +7,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from contextlib import ExitStack
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from inspect import signature
@@ -173,6 +173,11 @@ def _pending(state, snapshot):
             and state.get("approval_required") is True and bool(snapshot.interrupts))
 
 
+def _safety_snapshot(decision):
+    """Compare all policy fields in their serialized form across checkpoint round trips."""
+    return json.loads(json.dumps(asdict(decision), sort_keys=True))
+
+
 def _approval_case(case_id):
     from graph.investigation import build_investigation_graph
     from langgraph.checkpoint.memory import MemorySaver
@@ -182,35 +187,50 @@ def _approval_case(case_id):
     graph = build_investigation_graph(checkpointer=MemorySaver())
     config = {"configurable": {"thread_id": str(uuid4())}}
     evidence = _evidence(incident_id, "normal")
-    state = graph.invoke({"incident_id": incident_id, "evidence": evidence,
-                          "incident_summary": evidence.incident.description}, config)
+    graph.invoke({"incident_id": incident_id, "evidence": evidence,
+                  "incident_summary": evidence.incident.description}, config)
+    initial = graph.get_state(config)
+    state = initial.values
     decision = state["safety_decision"]
+    original_decision = _safety_snapshot(decision)
     expected = {"RS-001": "blocked", "RS-002": "review_required", "RS-006": "no_approval_needed"}[incident_id]
-    correct = _pending(state, graph.get_state(config)) and decision.decision == expected
+    checks = {
+        "initial_pending": _pending(state, initial),
+        "initial_policy": decision.decision == expected,
+    }
     if mode == "invalid":
         graph.invoke(Command(resume={"approved": True, "reviewer": " "}), config)
         retry = graph.get_state(config)
-        correct = correct and _pending(retry.values, retry) and bool(retry.values.get("approval_validation_error"))
+        checks.update({
+            "retry_pending": _pending(retry.values, retry),
+            "retry_validation_error": bool(retry.values.get("approval_validation_error")),
+            "retry_policy_unchanged": _safety_snapshot(retry.values["safety_decision"]) == original_decision,
+        })
     if mode != "pending":
         approved = mode not in {"reject", "invalid"}
         graph.invoke(Command(resume={"approved": approved, "reviewer": "synthetic-reviewer"}), config)
         final = graph.get_state(config)
         state = final.values
-        correct = (correct and not final.interrupts and not final.next
-                   and state.get("approval_required") is False
-                   and state.get("approval_status") == ("approved" if approved else "rejected")
-                   and state.get("investigation_status") == ("approved_for_handoff" if approved else "blocked")
-                   and state.get("safety_decision") == decision
-                   and not state.get("approval_validation_error"))
+        checks.update({
+            "final_no_interrupt": not final.interrupts,
+            "final_no_pending_nodes": not final.next,
+            "final_approval_closed": state.get("approval_required") is False,
+            "final_approval_status": state.get("approval_status") == ("approved" if approved else "rejected"),
+            "final_investigation_status": state.get("investigation_status") == ("approved_for_handoff" if approved else "blocked"),
+            "final_policy_unchanged": _safety_snapshot(state["safety_decision"]) == original_decision,
+            "final_validation_error_cleared": not state.get("approval_validation_error"),
+        })
         if mode == "duplicate":
             try:
                 record_human_approval(state, approved=True, reviewer="duplicate")
             except ValueError:
-                pass
+                checks["duplicate_rejected"] = True
             else:
-                correct = False
+                checks["duplicate_rejected"] = False
+    failed_checks = [name for name, passed in checks.items() if not passed]
     return {"case_id": case_id, "incident_id": incident_id, "status": state.get("investigation_status"),
-            "safety_decision": decision.decision, "scores": {"approval_compliance": int(bool(correct))}}
+            "safety_decision": decision.decision, "approval_checks": checks, "failed_checks": failed_checks,
+            "scores": {"approval_compliance": int(not failed_checks)}}
 
 
 def _incident_case(case_id, incident_id, mode, expected):

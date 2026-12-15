@@ -491,6 +491,22 @@ This is a deterministic dry-run workflow regression metric, not a measure of
 live incident recovery or autonomous planning. Human approval and tool metrics
 are evaluated separately.
 
+### Agent outcomes and human approval (LangSmith)
+
+[Combined outcome evaluation](evaluation/agent_outcomes.md) scores task
+completion, hypothesis accuracy, recovery concept coverage, safety-gate
+consistency, and performance across the original 15 incident fixtures. Five
+real in-memory approval controls run separately. One command produces a
+combined report and optionally two LangSmith experiments.
+
+```powershell
+python -m evaluation.agent_outcomes --export agent_outcomes_local.json
+python -m evaluation.agent_outcomes --langsmith --export agent_outcomes_langsmith.json
+```
+
+No LLM judge or production recovery execution is involved. A complete
+investigation may have a blocked recovery plan.
+
 ### Investigation tool selection
 
 [Tool selection accuracy](evaluation/tool_selection.md) compares actual

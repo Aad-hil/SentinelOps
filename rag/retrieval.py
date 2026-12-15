@@ -11,7 +11,7 @@ from rag.embeddings import (
     EmbeddingProvider,
     create_embedding_provider_from_env,
 )
-from rag.vector_store import QdrantVectorStore, default_collection_for_embedding
+from rag.vector_store import DEFAULT_COLLECTION, QdrantVectorStore, default_collection_for_embedding
 
 
 @dataclass(frozen=True)

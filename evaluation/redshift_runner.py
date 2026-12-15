@@ -13,7 +13,7 @@ from time import perf_counter
 from agents.deployment import run_deployment_agent
 from agents.root_cause import generate_hypotheses
 from agents.telemetry import run_telemetry_agent
-from simulator.redshift import build_all_redshift_incidents
+from simulator.redshift import build_all_redshift_incidents, build_redshift_evidence_bundle
 
 
 _CATEGORY_LABELS = {
@@ -70,7 +70,7 @@ def run_redshift_benchmark() -> RedshiftEvaluationReport:
         state = {
             "incident_id": scenario.incident.incident_id,
             "incident_summary": scenario.incident.description,
-            "evidence": scenario,
+            "evidence": build_redshift_evidence_bundle(scenario.incident.incident_id),
         }
         state.update(run_telemetry_agent(state))
         state.update(run_deployment_agent(state))

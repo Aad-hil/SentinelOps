@@ -1,0 +1,170 @@
+[
+  {
+    "id": "wlm-1",
+    "query": "Why are analytical requests waiting before they start executing?",
+    "relevant_sources": [
+      "runbooks/wlm.md"
+    ]
+  },
+  {
+    "id": "wlm-2",
+    "query": "What should be monitored after a workload priority adjustment?",
+    "relevant_sources": [
+      "runbooks/wlm.md"
+    ]
+  },
+  {
+    "id": "sql-plan-1",
+    "query": "A revised report reads far more data. How should we investigate?",
+    "relevant_sources": [
+      "runbooks/sql-plan.md"
+    ]
+  },
+  {
+    "id": "sql-plan-2",
+    "query": "How can we validate whether reverting a query revision helped?",
+    "relevant_sources": [
+      "runbooks/sql-plan.md"
+    ]
+  },
+  {
+    "id": "capacity-1",
+    "query": "Many independent workloads slow as warehouse utilization remains high. What is the next investigation?",
+    "relevant_sources": [
+      "runbooks/capacity.md"
+    ]
+  },
+  {
+    "id": "capacity-2",
+    "query": "How should we validate a proposed increase in warehouse capacity?",
+    "relevant_sources": [
+      "runbooks/capacity.md"
+    ]
+  },
+  {
+    "id": "copy-1",
+    "query": "A nightly import rejects a subset of input files. What evidence is useful?",
+    "relevant_sources": [
+      "runbooks/copy.md"
+    ]
+  },
+  {
+    "id": "copy-2",
+    "query": "Which measurements establish whether a failed ingestion job recovered?",
+    "relevant_sources": [
+      "runbooks/copy.md"
+    ]
+  },
+  {
+    "id": "spectrum-1",
+    "query": "External tables fail while internal queries work. Where should we investigate?",
+    "relevant_sources": [
+      "runbooks/spectrum.md"
+    ]
+  },
+  {
+    "id": "spectrum-2",
+    "query": "What should be checked after changing an external table's partition metadata?",
+    "relevant_sources": [
+      "runbooks/spectrum.md"
+    ]
+  },
+  {
+    "id": "table-design-1",
+    "query": "One table is disproportionately expensive to scan and has outdated optimizer information. What should be examined?",
+    "relevant_sources": [
+      "runbooks/table-design.md"
+    ]
+  },
+  {
+    "id": "table-design-2",
+    "query": "Statistics maintenance already happened. How can we confirm whether performance remains improved?",
+    "relevant_sources": [
+      "runbooks/table-design.md"
+    ]
+  },
+  {
+    "id": "spill-1",
+    "query": "A large join writes intermediate results to disk. What should be checked?",
+    "relevant_sources": [
+      "runbooks/spill.md"
+    ]
+  },
+  {
+    "id": "spill-2",
+    "query": "How can we tell whether reducing intermediate rows improved performance?",
+    "relevant_sources": [
+      "runbooks/spill.md"
+    ]
+  },
+  {
+    "id": "authorization-1",
+    "query": "An encrypted object becomes inaccessible after a role policy update. What should responders inspect?",
+    "relevant_sources": [
+      "runbooks/authorization.md"
+    ]
+  },
+  {
+    "id": "authorization-2",
+    "query": "How should a proposed permission correction be scoped and validated?",
+    "relevant_sources": [
+      "runbooks/authorization.md"
+    ]
+  },
+  {
+    "id": "network-1",
+    "query": "Clients cannot reach the warehouse after a firewall rule change. What should be checked?",
+    "relevant_sources": [
+      "runbooks/network.md"
+    ]
+  },
+  {
+    "id": "network-2",
+    "query": "How can we distinguish a connection-path failure from a SQL execution problem?",
+    "relevant_sources": [
+      "runbooks/network.md"
+    ]
+  },
+  {
+    "id": "cluster-health-1",
+    "query": "Queries failed during a node replacement. Which operational records should be investigated?",
+    "relevant_sources": [
+      "runbooks/cluster-health.md"
+    ]
+  },
+  {
+    "id": "cluster-health-2",
+    "query": "What should be verified after a warehouse maintenance disruption?",
+    "relevant_sources": [
+      "runbooks/cluster-health.md"
+    ]
+  },
+  {
+    "id": "data-sharing-1",
+    "query": "Only a consumer warehouse loses access after a producer changed a share. Where do we investigate?",
+    "relevant_sources": [
+      "runbooks/data-sharing.md"
+    ]
+  },
+  {
+    "id": "data-sharing-2",
+    "query": "How should we verify restored access to a shared dataset?",
+    "relevant_sources": [
+      "runbooks/data-sharing.md"
+    ]
+  },
+  {
+    "id": "unknown-1",
+    "query": "Latency and errors rise with no confirmed initiating change. What should responders do?",
+    "relevant_sources": [
+      "runbooks/unknown.md"
+    ]
+  },
+  {
+    "id": "unknown-2",
+    "query": "When evidence is ambiguous, should a responder immediately choose a remediation?",
+    "relevant_sources": [
+      "runbooks/unknown.md"
+    ]
+  }
+]

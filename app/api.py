@@ -43,6 +43,7 @@ from app.schemas import (
     RecoveryPlanResponse,
     SafetyDecisionResponse,
 )
+from evaluation.report_view import read_report
 from graph.investigation import build_investigation_graph
 from memory.checkpoint import create_checkpointer
 from rag.retrieval import create_knowledge_retriever_from_env
@@ -177,6 +178,14 @@ def _config(
 def health() -> dict[str, str]:
     """Return API liveness information."""
     return {"status": "ok"}
+
+
+@app.get("/api/v1/evaluation")
+def evaluation_dashboard() -> dict[str, Any]:
+    """Read local synthetic evaluation reports; never run an investigation."""
+    root = Path(__file__).resolve().parents[1] / "evaluation_reports"
+    return {"agent": read_report(root / "redshift_agent_results.json"),
+            "rag": read_report(root / "redshift_rag_results.json")}
 
 
 @app.get("/", include_in_schema=False)

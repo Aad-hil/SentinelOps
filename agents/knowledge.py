@@ -6,10 +6,20 @@ from tools.knowledge import search_knowledge
 
 
 _RUNBOOK_HINTS = {
-    "database": ("runbooks/database-high-cpu.md", "runbooks/database-query-latency.md"),
-    "query": ("runbooks/database-query-latency.md",),
-    "deploy": ("runbooks/deployment-validation.md", "runbooks/deployment-rollback.md"),
-    "rollback": ("runbooks/deployment-rollback.md",),
+    "wlm": ("runbooks/wlm.md",),
+    "queue": ("runbooks/wlm.md",),
+    "query plan": ("runbooks/sql-plan.md",),
+    "query-plan": ("runbooks/sql-plan.md",),
+    "capacity": ("runbooks/capacity.md",),
+    "copy": ("runbooks/copy.md",),
+    "spectrum": ("runbooks/spectrum.md",),
+    "statistics": ("runbooks/table-design.md",),
+    "spill": ("runbooks/spill.md",),
+    "authorization": ("runbooks/authorization.md",),
+    "connectivity": ("runbooks/network.md",),
+    "maintenance": ("runbooks/cluster-health.md",),
+    "shared dataset": ("runbooks/data-sharing.md",),
+    "unclassified": ("runbooks/unknown.md",),
 }
 
 

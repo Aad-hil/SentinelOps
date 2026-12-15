@@ -99,3 +99,104 @@ pytest
 - Benchmark results do not establish production accuracy.
 - Recovery steps are recommendations; production changes are not autonomously executed.
 - The RSH1-RSH12 taxonomy is a candidate set, not an exhaustive representation of every possible Redshift failure.
+
+
+## Redshift evaluation lab
+
+The advanced Redshift branch has its own evaluation suite, corpus and dashboard view.
+The 12 synthetic incident fixtures are not live AWS telemetry. Human approval
+authorizes **handoff only**, including proposals with a blocked safety warning;
+SentinelOps never executes recovery actions.
+
+Run from the repository root in the activated Python 3.13 environment:
+
+~~~powershell
+python -m pytest
+python -m evaluation.redshift_runner
+python -m evaluation.redshift_suite
+python -m evaluation.redshift_rag
+~~~
+
+The agent suite runs 12 incidents, 7 evidence/tool-failure controls and 7 human
+approval controls. It measures task completion (including a valid pending
+operator interrupt), top-1/top-3, observed ordered trajectory, tool selection,
+arguments, execution, output correctness, duplicate and caller checks, evidence
+reference integrity, recovery concept coverage, safety gate consistency, causal
+support and approval compliance. Tool checks use an explicitly controlled empty
+retriever, not semantic retrieval. Expected simulated tool errors must remain
+visible and stop the graph before handoff. Recovery concept matches and causal
+contracts are deterministic proxies, not semantic judge scores.
+
+Reports default to evaluation_reports/redshift_agent_results.json and
+evaluation_reports/redshift_rag_results.json. The dashboard's **Evaluation Lab**
+reads them via GET /api/v1/evaluation; refresh after running the CLI. The
+dashboard reports missing/invalid files instead of displaying fabricated scores.
+A failing metric causes the agent/RAG CLI to return nonzero. No LLM inference or
+cloud services are needed for the agent evaluation.
+
+### LangSmith
+
+Set LANGSMITH_API_KEY locally (never commit it), then:
+
+~~~powershell
+python -m evaluation.redshift_suite --langsmith
+~~~
+
+This publishes recorded actual graph outputs and per-case feedback in a
+separate Redshift replay experiment. Its LangSmith request latency is replay
+latency; the exported graph latency is the original measured latency.
+
+### Redshift retrieval and triad
+
+The new knowledge_redshift corpus consists of 12 short, synthetic advisory
+runbooks and 24 development questions, with one primary labeled relevant source
+per question. This is an initial development benchmark, not an independently
+reviewed holdout. Precision ceilings are 1/3 and 1/5; the thresholds require 85%
+of the ceiling. Recall requires 90%. The local embedding model is MPNet, optional
+cross-encoder is MiniLM-L12. These evaluations use fresh in-memory Qdrant and
+do not overwrite the dashboard's configured persistent index.
+
+To compare baseline (no reranker):
+
+~~~powershell
+python -m evaluation.redshift_rag --baseline --export evaluation_reports/redshift_rag_baseline.json
+~~~
+
+To capture generated answers for semantic triad review, start Ollama and pull
+the selected model, then:
+
+~~~powershell
+python -m evaluation.redshift_rag --generate-answers --model qwen2.5:7b
+~~~
+
+Inspect the captured original contexts and answers in
+evaluation_reports/redshift_rag_capture.json. Fill the accompanying
+redshift_rag_capture_review_template.json: reviewer identity, one boolean per
+context (does it help answer the question?), answer relevance (does the response
+address the question?), each factual claim and whether it is supported by the
+retrieved text, and a written rationale. Review every case; do not infer semantic
+scores from source labels. Then run:
+
+~~~powershell
+python -m evaluation.redshift_rag --review evaluation_reports/redshift_rag_capture_review_template.json
+~~~
+
+Capture hashes prevent accidentally scoring changed answers as reviewed.
+Semantic metrics remain explicitly unmeasured until complete human review.
+These reviews don't establish external factual accuracy or live production safety.
+
+To use the separate Redshift corpus in the existing dashboard RAG path, select a
+new Qdrant collection (not the old generic one), configure the same local model
+for indexing and serving, and run:
+
+~~~powershell
+$env:SENTINELOPS_EMBEDDING_PROVIDER="local"
+$env:SENTINELOPS_LOCAL_EMBEDDING_MODEL="sentence-transformers/all-mpnet-base-v2"
+$env:QDRANT_COLLECTION="sentinelops_redshift_mpnet_v1"
+python -m rag.indexer --knowledge-root knowledge_redshift
+$env:SENTINELOPS_RAG_ENABLED="true"
+python -m uvicorn app.api:app --reload
+~~~
+
+This requires a running Qdrant service. The runtime has baseline dense retrieval;
+the evaluation's optional reranker is not silently enabled in production.

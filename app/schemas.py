@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool, field_validator
 
 
 class CausalRelationshipResponse(BaseModel):
@@ -117,8 +117,15 @@ class InvestigationResponse(BaseModel):
 class ApprovalRequest(BaseModel):
     """Human decision for a pending recovery approval checkpoint."""
 
-    approved: bool
+    approved: StrictBool
     reviewer: str = Field(min_length=1)
+
+    @field_validator("reviewer")
+    @classmethod
+    def nonblank_reviewer(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Reviewer is required")
+        return value.strip()
 
 
 class ApprovalResponse(BaseModel):

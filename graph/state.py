@@ -39,6 +39,7 @@ class InvestigationState(TypedDict, total=False):
     recovery_plan: Any
     safety_decision: Any
     approval_required: bool
+    approval_validation_error: str | None
     approval_status: str
     observability_events: list[dict[str, Any]]
     otel_trace_id: str

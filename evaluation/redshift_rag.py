@@ -53,6 +53,41 @@ def capture_scores(row):
     return result
 
 
+def retrieval_diagnostics(rows):
+    """Report budget/recall measurements without creating new pass gates."""
+    if not rows or any("contexts" not in r or "expected" not in r for r in rows):
+        raise ValueError("Retrieval diagnostics require captured contexts and references")
+    recalls = {k: [] for k in (1, 2, 3, 5)}
+    returned_precision = []
+    candidates_count = 0
+    selected_count = 0
+    relevant_selected = 0
+    for row in rows:
+        selected = [c["source"] for c in row["contexts"]]
+        original = row.get("retrieved_sources", selected)
+        expected = set(row["expected"])
+        if not expected:
+            raise ValueError("Missing reference sources")
+        for k in recalls:
+            recalls[k].append(len(set(original[:k]) & expected) / len(expected))
+        labels = len(set(selected) & expected)
+        returned_precision.append(labels / len(selected) if selected else 0.)
+        candidates_count += len(original)
+        selected_count += len(selected)
+        relevant_selected += labels
+    return {
+        "candidate_recall": {f"recall_at_{k}": mean(v) for k, v in recalls.items()},
+        "retained_source_recall": mean(len(set(c["source"] for c in r["contexts"]) & set(r["expected"]))
+                                        / len(set(r["expected"])) for r in rows),
+        "returned_labeled_precision_macro": mean(returned_precision),
+        "returned_labeled_precision_micro": relevant_selected / selected_count if selected_count else 0.,
+        "average_candidates": candidates_count / len(rows),
+        "average_returned_contexts": selected_count / len(rows),
+        "context_reduction": 1 - selected_count / candidates_count if candidates_count else 0.,
+        "empty_contexts": sum(not r["contexts"] for r in rows),
+    }
+
+
 def digest(case):
     return hashlib.sha256(json.dumps({k: case[k] for k in ("case_id", "query", "contexts", "answer")},
                                      sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -101,6 +136,7 @@ def save_report(rows, args, reviewer=None):
         + (f"; semantic triad reviewer-labeled by {reviewer}" if reviewer else "")
     ), "generated_at": datetime.now(timezone.utc).isoformat(), "metrics": metrics,
         "passed": all(m["passed"] for m in metrics.values()), "cases": rows,
+        "retrieval_diagnostics": retrieval_diagnostics(rows),
         "not_evaluated": ["Independent holdout", "Live Redshift", *([] if reviewer else ["Semantic RAG triad (review pending)"])]}
     args.export.parent.mkdir(parents=True, exist_ok=True)
     temp = args.export.with_suffix(args.export.suffix + ".tmp")
@@ -108,6 +144,14 @@ def save_report(rows, args, reviewer=None):
     temp.replace(args.export)
     for k, m in metrics.items():
         print(f"{k}: {m['score']:.2%} | target >= {m['target']:.2%} | {'PASS' if m['passed'] else 'FAIL'}")
+    diagnostics = report["retrieval_diagnostics"]
+    print("=== Context budget diagnostics (not additional pass gates) ===")
+    for key, value in diagnostics["candidate_recall"].items():
+        print(f"Candidate {key}: {value:.2%}")
+    print(f"Returned labeled precision (macro/micro): {diagnostics['returned_labeled_precision_macro']:.2%} / {diagnostics['returned_labeled_precision_micro']:.2%}")
+    print(f"Retained primary-source recall: {diagnostics['retained_source_recall']:.2%}")
+    print(f"Average contexts: {diagnostics['average_candidates']:.2f} -> {diagnostics['average_returned_contexts']:.2f}")
+    print(f"Context reduction: {diagnostics['context_reduction']:.2%}; empty contexts: {diagnostics['empty_contexts']}")
     print("Not evaluated:", ", ".join(report["not_evaluated"]))
     print("Saved:", args.export)
     return 0 if report["passed"] else 1
@@ -117,14 +161,29 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--embedding-model", default="sentence-transformers/all-mpnet-base-v2")
     parser.add_argument("--reranker-model", default="cross-encoder/ms-marco-MiniLM-L12-v2")
-    parser.add_argument("--baseline", action="store_true")
+    ranking = parser.add_mutually_exclusive_group()
+    ranking.add_argument("--baseline", action="store_true", help="Use dense retrieval without filtering unless --context-margin is supplied")
+    ranking.add_argument("--rerank", action="store_true", help="Legacy full-candidate cross-encoder ranking")
     parser.add_argument("--context-margin", type=float, help="Keep baseline top-five candidates within this cross-encoder score gap from the best")
     parser.add_argument("--generate-answers", action="store_true", help="Use local Ollama via existing LLM provider")
     parser.add_argument("--model", default="qwen2.5:7b")
-    parser.add_argument("--capture", type=Path, default=ROOT / "evaluation_reports" / "redshift_rag_capture.json")
+    parser.add_argument("--capture", type=Path, help="Capture path; adaptive default uses a distinct capture")
+    parser.add_argument("--score-capture", action="store_true", help="Rescore stored capture without running inference or applying semantic labels")
     parser.add_argument("--review", type=Path, help="Score reviewed existing capture without rerunning models")
     parser.add_argument("--export", type=Path, default=REPORT)
     args = parser.parse_args()
+    replay = bool(args.review or args.score_capture)
+    if args.review and args.score_capture:
+        parser.error("Choose --review or --score-capture, not both")
+    if replay and (args.generate_answers or args.baseline or args.rerank or args.context_margin is not None):
+        parser.error("Replay uses the policy stored in the capture; omit generation and ranking flags")
+    if not replay and not args.baseline and not args.rerank:
+        args.baseline = True
+        if args.context_margin is None:
+            args.context_margin = 2.0
+    if args.capture is None:
+        name = "redshift_rag_adaptive_capture.json" if args.context_margin is not None else "redshift_rag_capture.json"
+        args.capture = ROOT / "evaluation_reports" / name
     if args.context_margin is not None:
         import math
         if not args.baseline or not math.isfinite(args.context_margin) or args.context_margin < 0:
@@ -132,14 +191,14 @@ def main():
         if args.review:
             parser.error("Review uses the policy stored in the capture; omit --context-margin")
     gold = json.loads(GOLD.read_text(encoding="utf-8"))
-    if args.review:
+    if replay:
         rows = json.loads(args.capture.read_text(encoding="utf-8"))
         expected = {c["id"]: (c["query"], c["relevant_sources"]) for c in gold}
         if len(rows) != len(gold) or {r["case_id"]: (r["query"], r["expected"]) for r in rows} != expected:
             raise ValueError("Capture differs from golden questions")
         for row in rows:
             row["scores"] = capture_scores(row)
-        return save_report(rows, args, apply_reviews(rows, args.review))
+        return save_report(rows, args, apply_reviews(rows, args.review) if args.review else None)
 
     from qdrant_client import QdrantClient
     from rag.embeddings import SentenceTransformerEmbeddingProvider

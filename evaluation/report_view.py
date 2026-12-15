@@ -38,10 +38,15 @@ def read_report(path: Path) -> dict:
             values = [r["scores"][key] for r in rows if key in r["scores"]]
             if len(values) != metric["cases"] or not math.isclose(sum(values) / len(values), metric["score"]):
                 raise ValueError("Aggregate differs from case scores")
+        diagnostics = None
+        if all("contexts" in r and "expected" in r for r in data["cases"]):
+            from evaluation.redshift_rag import retrieval_diagnostics
+            diagnostics = retrieval_diagnostics(data["cases"])
         return {"status": "complete", "scope": data["scope"], "generated_at": data["generated_at"],
                 "metrics": metrics, "passed": all(m["passed"] for m in metrics.values()),
                 "cases": rows, "latency_ms": data.get("latency_ms"),
                 "langsmith_experiment": data.get("langsmith_experiment"),
-                "not_evaluated": data.get("not_evaluated", [])}
+                "not_evaluated": data.get("not_evaluated", []),
+                "retrieval_diagnostics": diagnostics}
     except (OSError, ValueError, TypeError, KeyError, AttributeError, ZeroDivisionError):
         return {"status": "invalid"}

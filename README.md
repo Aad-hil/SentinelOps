@@ -152,8 +152,10 @@ The new knowledge_redshift corpus consists of 12 short, synthetic advisory
 runbooks and 24 development questions, with one primary labeled relevant source
 per question. This is an initial development benchmark, not an independently
 reviewed holdout. Precision ceilings are 1/3 and 1/5; the thresholds require 85%
-of the ceiling. Recall requires 90%. The local embedding model is MPNet, optional
-cross-encoder is MiniLM-L12. These evaluations use fresh in-memory Qdrant and
+of the ceiling. Recall requires 90%. The development-selected evaluation default uses MPNet dense top-five retrieval
+followed by MiniLM-L12 relative-score filtering (margin 2.0). The dashboard
+runtime remains opt-in baseline until independent holdout and answer quality
+are validated. These evaluations use fresh in-memory Qdrant and
 do not overwrite the dashboard's configured persistent index.
 
 To compare baseline (no reranker):
@@ -166,19 +168,19 @@ To capture generated answers for semantic triad review, start Ollama and pull
 the selected model, then:
 
 ~~~powershell
-python -m evaluation.redshift_rag --generate-answers --model qwen2.5:7b
+python -m evaluation.redshift_rag --generate-answers --model qwen2.5:3b
 ~~~
 
-Inspect the captured original contexts and answers in
-evaluation_reports/redshift_rag_capture.json. Fill the accompanying
-redshift_rag_capture_review_template.json: reviewer identity, one boolean per
+Inspect the default adaptive capture in
+evaluation_reports/redshift_rag_adaptive_capture.json. Fill the accompanying
+redshift_rag_adaptive_capture_review_template.json: reviewer identity, one boolean per
 context (does it help answer the question?), answer relevance (does the response
 address the question?), each factual claim and whether it is supported by the
 retrieved text, and a written rationale. Review every case; do not infer semantic
 scores from source labels. Then run:
 
 ~~~powershell
-python -m evaluation.redshift_rag --review evaluation_reports/redshift_rag_capture_review_template.json
+python -m evaluation.redshift_rag --capture evaluation_reports/redshift_rag_adaptive_capture.json --review evaluation_reports/redshift_rag_adaptive_capture_review_template.json
 ~~~
 
 Capture hashes prevent accidentally scoring changed answers as reviewed.
@@ -200,3 +202,23 @@ python -m uvicorn app.api:app --reload
 
 This requires a running Qdrant service. The runtime has baseline dense retrieval;
 the evaluation's optional reranker is not silently enabled in production.
+
+### Context budget diagnostics
+
+The default adaptive evaluation preserves existing fixed-k gate scores on the
+original candidate pool and measures retained primary-source recall separately.
+Recall@1/2/3/5 and actual returned labeled precision (macro and micro), average
+context count and reduction are diagnostic only. Labeled precision is not the
+reviewed semantic context relevance. The old full reranker can be run with
+`--rerank`; `--baseline` retrieves unfiltered dense top-five. Explicit
+`--baseline --context-margin 2.0` still works.
+
+Rescore an existing filtered capture without inference (does not add semantic
+review scores):
+
+~~~powershell
+python -m evaluation.redshift_rag --score-capture --capture evaluation_reports/redshift_rag_filtered_capture.json
+~~~
+
+Review an already captured answer set with the matching `--capture` and
+`--review` files. The current semantic audit hashes and thresholds are unchanged.

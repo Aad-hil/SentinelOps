@@ -390,6 +390,14 @@ async function opsLoadEvaluation(){
         const val=document.createElement("strong");val.className=m.passed?"eval-pass":"eval-fail";val.textContent=(m.score*100).toFixed(2)+"%";card.appendChild(val);
         const target=document.createElement("div");target.className="muted";target.textContent=(m.passed?"PASS":"FAIL")+" · target ≥ "+(m.target*100).toFixed(2)+"% · "+m.cases+" cases";card.appendChild(target);
       }
+      if(d.retrieval_diagnostics){
+        const diag=d.retrieval_diagnostics, panel=document.createElement("div");panel.className="card";section.appendChild(panel);
+        const heading=document.createElement("h2");heading.textContent="Retrieval & context budget";panel.appendChild(heading);
+        const recall=document.createElement("p");recall.textContent=Object.entries(diag.candidate_recall).map(([k,v])=>k.replaceAll("_"," ")+": "+(v*100).toFixed(2)+"%").join(" · ");panel.appendChild(recall);
+        const budget=document.createElement("p");budget.textContent="Average contexts: "+diag.average_candidates.toFixed(2)+" → "+diag.average_returned_contexts.toFixed(2)+" · reduction "+(diag.context_reduction*100).toFixed(2)+"% · empty: "+diag.empty_contexts;panel.appendChild(budget);
+        const retention=document.createElement("p");retention.textContent="Retained source recall: "+(diag.retained_source_recall*100).toFixed(2)+"% · returned labeled precision (macro/micro): "+(diag.returned_labeled_precision_macro*100).toFixed(2)+"% / "+(diag.returned_labeled_precision_micro*100).toFixed(2)+"%";panel.appendChild(retention);
+        const explanation=document.createElement("p");explanation.className="muted";explanation.textContent="Recall uses primary source labels. Returned labeled precision is not semantic context relevance.";panel.appendChild(explanation);
+      }
       if(d.not_evaluated?.length){const note=document.createElement("p");note.className="muted";note.textContent="Not evaluated: "+d.not_evaluated.join(", ");section.appendChild(note)}
       const details=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Per-case results";details.appendChild(summary);section.appendChild(details);
       const wrap=document.createElement("div");wrap.className="eval-scroll";details.appendChild(wrap);

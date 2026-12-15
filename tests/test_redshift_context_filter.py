@@ -1,5 +1,6 @@
 """Offline checks for context selection and dual-gate calibration."""
 from evaluation.redshift_context_filter import evaluate_policy, select_best, select_indices
+from evaluation.redshift_rag import capture_scores
 
 
 def test_rank_and_margin_selection():
@@ -22,3 +23,15 @@ def test_precision_without_recall_cannot_pass():
     passed = evaluate_policy(rows, labels, scores, {"order": "cross", "max_contexts": 2, "margin": None})
     assert passed["passed"] is True
     assert select_best([fail, passed]) == passed
+
+
+def test_filtered_capture_keeps_retrieval_and_retention_separate():
+    row = {"expected": ["gold"], "retrieved_sources": ["other", "gold", "c", "d", "e"],
+           "contexts": [{"source": "other"}]}
+    scores = capture_scores(row)
+    assert scores["recall_at_5"] == 1.
+    assert scores["mrr_at_5"] == .5
+    assert scores["retained_source_recall"] == 0.
+    assert scores["nonempty_context"] == 1.
+    row["contexts"] = [{"source": "gold"}]
+    assert capture_scores(row)["retained_source_recall"] == 1.

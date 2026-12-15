@@ -1,0 +1,24 @@
+"""Offline checks for context selection and dual-gate calibration."""
+from evaluation.redshift_context_filter import evaluate_policy, select_best, select_indices
+
+
+def test_rank_and_margin_selection():
+    scores = [-2., 5., 4.8, -1., 0.]
+    assert select_indices(scores, {"order": "dense", "max_contexts": 2, "margin": None}) == [0, 1]
+    assert select_indices(scores, {"order": "cross", "max_contexts": 5, "margin": .5}) == [1, 2]
+    assert select_indices(scores, {"order": "rrf", "max_contexts": 1, "margin": None}) == [1]
+
+
+def test_precision_without_recall_cannot_pass():
+    rows = [{"case_id": "example", "expected": ["gold"],
+             "contexts": [{"source": "other"}, {"source": "gold"}, {"source": "noise"}]}]
+    labels = [[True, True, False]]
+    scores = [[3., 2., -1.]]
+    fail = evaluate_policy(rows, labels, scores, {"order": "cross", "max_contexts": 1, "margin": None})
+    assert fail["context_relevance"] == 1.
+    assert fail["source_recall"] == 0.
+    assert fail["passed"] is False
+    assert select_best([fail]) is None
+    passed = evaluate_policy(rows, labels, scores, {"order": "cross", "max_contexts": 2, "margin": None})
+    assert passed["passed"] is True
+    assert select_best([fail, passed]) == passed

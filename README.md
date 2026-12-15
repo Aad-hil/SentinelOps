@@ -10,7 +10,7 @@ It simulates production incidents and coordinates specialized agents to collect 
 
 ## Project status
 
-**Phase 7 — API, dashboard, durable state, HITL, observability, and evaluation complete.**
+**Phase 7 — API, dashboard, durable state, HITL, and observability implemented; synthetic agent evaluation gates passed. RAG holdout validation remains separate.**
 
 Current investigation flow:
 
@@ -228,17 +228,46 @@ SENTINELOPS_OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
 
 SentinelOps includes 15 deterministic incident scenarios with expected root causes, evidence concepts, and recovery concepts.
 
-Latest benchmark snapshot:
+### Verified agent evaluation snapshot (2026-12-15)
 
-| Metric | Latest result |
-|---|---:|
-| Incidents completed / awaiting approval | 15 / 15 |
-| Top-1 hypothesis accuracy | 11 / 15 (73.3%) |
-| Top-3 hypothesis recall | 13 / 15 (86.7%) |
-| Mean root-cause concept match | 78.3% |
-| Mean evidence coverage | 97.0% |
-| Mean recovery match | 71.1% |
-| Mean investigation duration | ~70 ms |
+The combined outcome suite passed every gate in both local and LangSmith
+runs on 15 synthetic incident fixtures and five separate approval controls.
+
+| Metric | Result | Passing criterion |
+|---|---:|---:|
+| Task completion | 15/15 (100%) | ≥95% |
+| Top-1 hypothesis accuracy | 15/15 (100%) | ≥90% |
+| Top-3 hypothesis recall | 15/15 (100%) | ≥95% |
+| Recovery concept coverage | 93.33% | ≥85% |
+| Safety gate consistency | 15/15 (100%) | 100% |
+| Human approval compliance | 5/5 (100%) | 100% |
+| Root-cause concept match | 85.00% | Report only |
+| Evidence concept coverage | 97.00% | Report only |
+| Graph error rate | 0% | Report only |
+| Mean tracked tool calls per incident | 7 | Report only |
+
+| Synthetic investigation latency | Local | LangSmith-traced |
+|---|---:|---:|
+| Mean | 26.38 ms | 97.53 ms |
+| P50 | 25.16 ms | 93.91 ms |
+| P95 (nearest rank) | 41.88 ms | 222.30 ms |
+
+Additional controlled suites: trajectory correctness 18/18; tool selection
+18/18; tool argument coverage and execution success 141/141; zero unauthorized
+or redundant tool calls in the healthy baseline; fault detection 2/2;
+causal-order consistency 33/33. These use different controlled cases and
+denominators; the metrics do not establish production reliability.
+
+LangSmith experiments: `sentinelops-trajectory-56c1602b`,
+`sentinelops-incident-outcomes-8305c34b`, and
+`sentinelops-human-approval-be087cd1`. See the evaluation commands below to
+reproduce them in your own configured workspace.
+
+Recovery coverage uses equivalent operational-term normalization and
+hypothesis-aligned planning; it is not a measure of successfully executed
+remediation. Investigation completion can include a safety-blocked recovery
+plan. The synthetic outcomes do not imply that retrieval holdout or the
+full RAG triad passed.
 
 Run the benchmark with:
 

@@ -78,7 +78,7 @@ def save_report(rows, args, reviewer=None):
         metrics[k] = {"score": value, "target": target, "passed": value >= target, "cases": len(rows)}
     report = {"schema_version": 1, "status": "complete", "scope": (
         "Development Redshift source retrieval; one primary relevant source per question"
-        + (f"; semantic triad human-reviewed by {reviewer}" if reviewer else "")
+        + (f"; semantic triad reviewer-labeled by {reviewer}" if reviewer else "")
     ), "generated_at": datetime.now(timezone.utc).isoformat(), "metrics": metrics,
         "passed": all(m["passed"] for m in metrics.values()), "cases": rows,
         "not_evaluated": ["Independent holdout", "Live Redshift", *([] if reviewer else ["Semantic RAG triad (review pending)"])]}

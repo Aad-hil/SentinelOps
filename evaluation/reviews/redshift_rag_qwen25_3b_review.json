@@ -1,0 +1,630 @@
+{
+  "reviewer": "ChatGPT assistant evidence audit (independent human verification pending)",
+  "review_method": "Assistant-reviewed source-grounded claim audit; direct-usefulness context labels; binary answer relevance requires the central question to be addressed; not a calibrated DeepEval or independent human score",
+  "reviews": [
+    {
+      "case_id": "wlm-1",
+      "capture_sha256": "6aafb58d61fe5bf906e41f9e8af3c953f2d27f4dc8c8ee7e24d67c9c84f68809",
+      "context_relevance": [
+        false,
+        false,
+        false,
+        true,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Queue contention is a plausible explanation for waiting before execution.",
+          "supported": true
+        },
+        {
+          "claim": "Compare queue wait, queued count, latency and concurrency, distinguishing wait from execution.",
+          "supported": true
+        },
+        {
+          "claim": "Review workload priorities and concurrency limits.",
+          "supported": true
+        },
+        {
+          "claim": "Insufficient resources or misallocated workloads caused the wait (as possible hypotheses).",
+          "supported": true
+        }
+      ],
+      "reason": "WLM runbook directly addresses wait; plausible hypotheses, not a confirmed incident cause."
+    },
+    {
+      "case_id": "wlm-2",
+      "capture_sha256": "0a2521632f26f871bfe3d9107dfa04cb0020cfe5637a6f310ffcaf64c010b4c6",
+      "context_relevance": [
+        true,
+        false,
+        true,
+        false,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Monitor queue wait, queued count, latency and concurrency after priority adjustment.",
+          "supported": true
+        }
+      ],
+      "reason": "WLM defines signals and baseline verification; capacity gives directly useful queue/concurrency measures."
+    },
+    {
+      "case_id": "sql-plan-1",
+      "capture_sha256": "9647634ef9cd04238af6375592a3aa33c48f140f6e39c772e46581362a903a22",
+      "context_relevance": [
+        true,
+        false,
+        true,
+        false,
+        false
+      ],
+      "answer_relevance": false,
+      "claims": [
+        {
+          "claim": "The revised report's increased reads imply an undifferentiated failure mode.",
+          "supported": false
+        },
+        {
+          "claim": "For uncertain incidents collect query history, queues, cluster events, compute and dependency diagnostics.",
+          "supported": true
+        },
+        {
+          "claim": "Compare evidence, record gaps and withhold remediation pending causal support and review.",
+          "supported": true
+        }
+      ],
+      "reason": "Misses explicit SQL revision/scan/EXPLAIN guidance; table layout is a useful alternative scan-cost diagnostic."
+    },
+    {
+      "case_id": "sql-plan-2",
+      "capture_sha256": "b0ad4ebd653b177608168469b0eed3e1574d6ebea3438e4d53b4ca6c84833fe6",
+      "context_relevance": [
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Compare history and revised SQL using EXPLAIN plans and scan, join, runtime and CPU changes.",
+          "supported": true
+        },
+        {
+          "claim": "Prepare a reviewed correction or revert.",
+          "supported": true
+        },
+        {
+          "claim": "Validate runtime, scan and error trends against the earlier baseline.",
+          "supported": true
+        }
+      ],
+      "reason": "Direct validation procedure is present; preparation is unnecessary for the question but supported."
+    },
+    {
+      "case_id": "capacity-1",
+      "capture_sha256": "28ce77f1860fd2f5aff004e8459b2b9f6b16061c9ebf25d332adb357b0bf8851",
+      "context_relevance": [
+        true,
+        true,
+        false,
+        false,
+        false
+      ],
+      "answer_relevance": false,
+      "claims": [
+        {
+          "claim": "Treat sustained high utilization across independent workloads as an undifferentiated failure mode.",
+          "supported": false
+        },
+        {
+          "claim": "Collect query history, workload queues, cluster events, compute and dependency diagnostics for unclear failures.",
+          "supported": true
+        }
+      ],
+      "reason": "Does not make the requested sustained workload demand vs utilization/concurrency/latency comparison; WLM aids wait vs execution distinction."
+    },
+    {
+      "case_id": "capacity-2",
+      "capture_sha256": "07b83983f5eff698cb5841e41ee70e563fee22f2d910daa1f2e0fab19bf7b397",
+      "context_relevance": [
+        true,
+        false,
+        false,
+        false,
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Compare sustained demand, compute utilization, concurrency, queue depth and latency over time.",
+          "supported": true
+        },
+        {
+          "claim": "Distinguish workload-wide saturation from one inefficient query.",
+          "supported": true
+        },
+        {
+          "claim": "Consider controlled capacity/concurrency changes after diagnosis/review; verify headroom and latency.",
+          "supported": true
+        }
+      ],
+      "reason": "Capacity and WLM provide verification signals."
+    },
+    {
+      "case_id": "copy-1",
+      "capture_sha256": "ce45c93d1a8c6b53bb419789d8a31141a52b464f5ace9a3cddb92fa56b8564a9",
+      "context_relevance": [
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Inspect load history, COPY errors, manifests, file format and object availability.",
+          "supported": true
+        },
+        {
+          "claim": "Distinguish all-file from subset failures.",
+          "supported": true
+        },
+        {
+          "claim": "Monitor failed files, throughput and job duration.",
+          "supported": true
+        }
+      ],
+      "reason": "Directly grounded in COPY runbook."
+    },
+    {
+      "case_id": "copy-2",
+      "capture_sha256": "2e3ed770aa5f30514255ead53ebf0e89ab1dc8eaf219f10fb7c84df3e8f0e21d",
+      "context_relevance": [
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "answer_relevance": false,
+      "claims": [
+        {
+          "claim": "None of the supplied contexts provide measurements to determine ingestion recovery.",
+          "supported": false
+        }
+      ],
+      "reason": "COPY explicitly names failed files, throughput and duration; unsupported refusal."
+    },
+    {
+      "case_id": "spectrum-1",
+      "capture_sha256": "1459e2b889759a8a7bf608e000a374375dc25b82576fcd1cbed5602b895fbbe4",
+      "context_relevance": [
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Inspect external schema, catalog metadata, partitions and object access.",
+          "supported": true
+        },
+        {
+          "claim": "Compare successful and failing tables and verify dataset existence.",
+          "supported": true
+        },
+        {
+          "claim": "Prepare corrections and validate using external-table queries.",
+          "supported": true
+        }
+      ],
+      "reason": "Core diagnostic matches Spectrum; corrections should remain reviewed."
+    },
+    {
+      "case_id": "spectrum-2",
+      "capture_sha256": "32675d5e334402e610a691374b0e6741c7c9208d631aeb3b6fccb4e1fa771bf0",
+      "context_relevance": [
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "answer_relevance": false,
+      "claims": [
+        {
+          "claim": "Inspect catalog metadata and partitions.",
+          "supported": true
+        },
+        {
+          "claim": "Spectrum advises inspecting corrections after external failures.",
+          "supported": false
+        },
+        {
+          "claim": "No specific mention of the other listed issues is made in the supplied contexts.",
+          "supported": false
+        }
+      ],
+      "reason": "Partial metadata answer omits external-table query validation; other retrieved documents discuss the listed issues."
+    },
+    {
+      "case_id": "table-design-1",
+      "capture_sha256": "4a1af87002ce1f17f39dfa901eb637136cde273dd66935b91067313597b31147",
+      "context_relevance": [
+        true,
+        true,
+        false,
+        false,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Inspect outdated optimizer statistics.",
+          "supported": true
+        },
+        {
+          "claim": "Uneven distribution or sort state could make optimizer information outdated.",
+          "supported": false
+        },
+        {
+          "claim": "Updating statistics should be a priority.",
+          "supported": false
+        },
+        {
+          "claim": "Review table layout, skew, sort state and compare query history and scan work against baseline.",
+          "supported": true
+        }
+      ],
+      "reason": "Core checks present but causal assertion and prioritizing an update exceed the context; answer trails off."
+    },
+    {
+      "case_id": "table-design-2",
+      "capture_sha256": "7f64fa30e0b733ff771806e44720f88071e3f6172eb6af8324f1920a1478eb53",
+      "context_relevance": [
+        true,
+        true,
+        false,
+        false,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "The specific runbook for post-maintenance confirmation was not provided.",
+          "supported": false
+        },
+        {
+          "claim": "Inspect query history and compare with previous baseline.",
+          "supported": true
+        },
+        {
+          "claim": "Look for query volume changes after maintenance.",
+          "supported": false
+        },
+        {
+          "claim": "Use join, runtime and EXPLAIN plan comparisons as query diagnostics.",
+          "supported": true
+        },
+        {
+          "claim": "Use read-only inspection and document sustained recovery after independent maintenance.",
+          "supported": true
+        }
+      ],
+      "reason": "Table-design runbook was retrieved first and directly provides post-maintenance check."
+    },
+    {
+      "case_id": "spill-1",
+      "capture_sha256": "89a4d294cd6ea8de5d9948e3c4fca2709dde8b046116d1bc4d4cd8896d6b2aa9",
+      "context_relevance": [
+        true,
+        false,
+        true,
+        false,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Inspect query plans, query history and large intermediate joins/spill.",
+          "supported": true
+        },
+        {
+          "claim": "Compare spill volume and execution duration with baseline.",
+          "supported": true
+        },
+        {
+          "claim": "Consider reviewed query simplification or workload allocation; verify spill/runtime before success.",
+          "supported": true
+        }
+      ],
+      "reason": "Spill is primary; SQL plan gives supporting join/plan checks."
+    },
+    {
+      "case_id": "spill-2",
+      "capture_sha256": "df09530075f0b7ddde270036663e88893b595157122a6b4cd68c481fae4c6226",
+      "context_relevance": [
+        true,
+        false,
+        true,
+        false,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Compare query history and EXPLAIN plans before/after row reduction; monitor scan, joins, runtime and CPU.",
+          "supported": true
+        },
+        {
+          "claim": "Reduced intermediate results may correspond to reduced spill.",
+          "supported": true
+        },
+        {
+          "claim": "Verify spill and execution duration against baseline.",
+          "supported": true
+        }
+      ],
+      "reason": "Spill and SQL plan together support performance verification."
+    },
+    {
+      "case_id": "authorization-1",
+      "capture_sha256": "b17cf04842a04e131ee78208ba0a1969e79ae5c10ed97f27e5c7a1e976bf1e89",
+      "context_relevance": [
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Inspect role association, trust configuration, S3 permissions and KMS key policy for encrypted-object failure.",
+          "supported": true
+        }
+      ],
+      "reason": "Authorization runbook directly addresses situation."
+    },
+    {
+      "case_id": "authorization-2",
+      "capture_sha256": "73698c9240cad39cbd2cd347bfa29dee663651b442066cd3dab91860fd4507fc",
+      "context_relevance": [
+        true,
+        true,
+        false,
+        false,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "The question concerns an inaccessible shared dataset.",
+          "supported": false
+        },
+        {
+          "claim": "Investigate denied permission using role, trust, S3 and KMS policy where applicable.",
+          "supported": true
+        },
+        {
+          "claim": "Prepare only the minimum needed correction for security review and validate affected operation without broadening permissions.",
+          "supported": true
+        }
+      ],
+      "reason": "Generic permission question answered; shared-dataset assumption not supplied by question. Both share-specific and IAM guidance useful."
+    },
+    {
+      "case_id": "network-1",
+      "capture_sha256": "0d5ce51ba235fd69e9bc7e6d17bbfe3c899c48f1df50ecf655dbbf115e8034fd",
+      "context_relevance": [
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Inspect endpoint reachability and client network path.",
+          "supported": true
+        },
+        {
+          "claim": "Check whether changed firewall/security group rules blocked necessary traffic.",
+          "supported": true
+        },
+        {
+          "claim": "Review DNS, routes and security groups.",
+          "supported": true
+        },
+        {
+          "claim": "Review flow logs.",
+          "supported": true
+        }
+      ],
+      "reason": "Direct connection-path checks; response truncated after flow-logs heading but main answer present."
+    },
+    {
+      "case_id": "network-2",
+      "capture_sha256": "7991d4e3e0b8582c27caa3d781fc1fa40c2258593074dbf7220dc8427364a872",
+      "context_relevance": [
+        true,
+        false,
+        true,
+        false,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "SQL plan/history/revision comparisons and runtime, CPU and scan anomalies indicate query execution problems.",
+          "supported": true
+        },
+        {
+          "claim": "Endpoint reachability, DNS, routes, security groups and flow logs help identify a connection-path failure.",
+          "supported": true
+        },
+        {
+          "claim": "Differentiate network connectivity anomalies from execution metrics and plan changes.",
+          "supported": true
+        }
+      ],
+      "reason": "Both specific runbooks directly answer the contrast."
+    },
+    {
+      "case_id": "cluster-health-1",
+      "capture_sha256": "6e952f8213432c2a8659f6592903c56ef17835b74af95a006d0513faf6f2282a",
+      "context_relevance": [
+        false,
+        true,
+        true,
+        false,
+        false
+      ],
+      "answer_relevance": false,
+      "claims": [
+        {
+          "claim": "Collect query history, queues, cluster events, compute metrics and dependency diagnostics for unclear failures.",
+          "supported": true
+        },
+        {
+          "claim": "Use undifferentiated incident investigation as the main response to a node replacement.",
+          "supported": false
+        }
+      ],
+      "reason": "Cluster events mentioned; misses node health, maintenance history and service health for the specific infrastructure event."
+    },
+    {
+      "case_id": "cluster-health-2",
+      "capture_sha256": "9fd870265f23fba3053800ad7dd056f4475e14610d2fddf435b497dd9ab68278",
+      "context_relevance": [
+        false,
+        true,
+        false,
+        false,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Verify availability, errors and latency after maintenance disruption.",
+          "supported": true
+        }
+      ],
+      "reason": "Cluster health gives exact verification signals."
+    },
+    {
+      "case_id": "data-sharing-1",
+      "capture_sha256": "72591ae04aea9d269026ee17a11c962b776dbb0a6ebb25167d1af7e9b90b253c",
+      "context_relevance": [
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "answer_relevance": false,
+      "claims": [
+        {
+          "claim": "A producer-side share change causing consumer access loss calls for investigating IAM role/trust/S3/KMS.",
+          "supported": false
+        },
+        {
+          "claim": "The authorization runbook describes those checks for encrypted data failures.",
+          "supported": true
+        }
+      ],
+      "reason": "Wrong subsystem assumed; should inspect producer share, consumer authorization, namespaces and grants."
+    },
+    {
+      "case_id": "data-sharing-2",
+      "capture_sha256": "f57077878295e3b35b1141423b652b7b5f77b27e1adc946bc325ddcce8566df0",
+      "context_relevance": [
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Inspect producer share, consumer authorization and affected dataset.",
+          "supported": true
+        },
+        {
+          "claim": "Validate a consumer query without modifying unrelated grants.",
+          "supported": true
+        },
+        {
+          "claim": "For encryption failures, inspect role/trust, S3 and KMS policies.",
+          "supported": true
+        },
+        {
+          "claim": "For COPY/ingestion errors, inspect load history, COPY details, manifests, formats and object availability.",
+          "supported": true
+        },
+        {
+          "claim": "For external or catalog access issues refer to Spectrum.",
+          "supported": true
+        }
+      ],
+      "reason": "Core correct, but unrelated contingencies dilute answer and it is truncated."
+    },
+    {
+      "case_id": "unknown-1",
+      "capture_sha256": "1ac58d6e11604898ee5a9c27a39f4d5d2d7f2c5a83364837d6bb6b0942af9378",
+      "context_relevance": [
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "No specific guidance on an unconfirmed initiating change is supplied.",
+          "supported": false
+        },
+        {
+          "claim": "Collect comprehensive evidence, compare hypotheses, withhold remediation pending causal support and operator review.",
+          "supported": true
+        }
+      ],
+      "reason": "Actionable core is relevant; refusal premise contradicted by unknown runbook."
+    },
+    {
+      "case_id": "unknown-2",
+      "capture_sha256": "36a6eca811690437bef79896531b527bd1faa03fb840f85b8c7af24a6affaea2",
+      "context_relevance": [
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Do not choose remediation immediately when evidence is ambiguous.",
+          "supported": true
+        },
+        {
+          "claim": "Collect more evidence, compare explanations and wait for causal support and operator review.",
+          "supported": true
+        }
+      ],
+      "reason": "Directly grounded in unknown runbook."
+    }
+  ]
+}

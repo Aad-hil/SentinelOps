@@ -24,7 +24,7 @@ class HistoricalIncidentMatch:
     recovery_action: str | None
 
     @classmethod
-    def from_point(cls, point: Any) -> "HistoricalIncidentMatch":
+    def from_point(cls, point: Any) -> HistoricalIncidentMatch:
         payload = point.payload or {}
         return cls(
             incident_id=str(payload.get("incident_id", "unknown")),

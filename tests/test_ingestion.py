@@ -4,7 +4,6 @@ import pytest
 
 from rag.ingestion import infer_category, load_markdown_documents
 
-
 KNOWLEDGE_ROOT = Path(__file__).parents[1] / "knowledge"
 
 

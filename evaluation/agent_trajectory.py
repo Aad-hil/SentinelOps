@@ -119,7 +119,7 @@ def build_target(cases, examples, graph):
                 for e in result.get("observability_events", [])
             ]
             return {"case_id": case_id, "events": events}
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             # This is a failed case, not a dropped evaluation row.
             return {"case_id": case_id, "events": [], "error": type(exc).__name__}
 
@@ -245,7 +245,7 @@ def main() -> int:
                 print("Experiment URL:", summary["langsmith_experiment_url"])
         print(f"Saved per-case results: {args.export}")
         return 0 if summary["passed"] else 1
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         print(f"Agent trajectory evaluation incomplete: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 

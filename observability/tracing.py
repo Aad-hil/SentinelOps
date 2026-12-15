@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
+from collections.abc import Callable
+from datetime import UTC, datetime
 from time import perf_counter
-from typing import Any, Callable
+from typing import Any
 from uuid import uuid4
 
 from opentelemetry import trace
+from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExporter
 from opentelemetry.trace import (
     NonRecordingSpan,
     SpanContext,
@@ -15,10 +20,6 @@ from opentelemetry.trace import (
     TraceFlags,
     set_span_in_context,
 )
-from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExporter
-from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
 
 from graph.state import InvestigationState
 from tools.call_tracking import tool_caller
@@ -66,7 +67,7 @@ def get_tracer():
 
 
 def _utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _new_trace_context() -> tuple[str, str]:
@@ -147,7 +148,7 @@ def traced_node(
     node_tracer = tracer or get_tracer()
 
     def run(state: InvestigationState) -> dict[str, Any]:
-        parent_context, trace_id, parent_span_id = _span_context_from_state(state)
+        parent_context, _trace_id, parent_span_id = _span_context_from_state(state)
         started = perf_counter()
 
         with node_tracer.start_as_current_span(
@@ -167,18 +168,7 @@ def traced_node(
                 duration_ms = (perf_counter() - started) * 1000
                 span.set_status(Status(StatusCode.ERROR, str(exc)))
                 span.record_exception(exc)
-                setattr(
-                    exc,
-                    "sentinelops_trace_event",
-                    _append_trace(
-                        state,
-                        trace_id=actual_trace_id,
-                        node=node_name,
-                        status="error",
-                        duration_ms=duration_ms,
-                        error=f"{type(exc).__name__}: {exc}",
-                    )[-1],
-                )
+                exc.sentinelops_trace_event = _append_trace(state, trace_id=actual_trace_id, node=node_name, status="error", duration_ms=duration_ms, error=f"{type(exc).__name__}: {exc}")[-1]
                 raise
 
             duration_ms = (perf_counter() - started) * 1000

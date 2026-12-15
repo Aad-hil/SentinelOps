@@ -1,7 +1,11 @@
 from graph.evidence import EvidenceItem
-from graph.state import AgentFinding, InvestigationState, append_agent_evidence, append_finding
+from graph.state import (
+    AgentFinding,
+    InvestigationState,
+    append_agent_evidence,
+    append_finding,
+)
 from tools.telemetry import query_logs, query_metrics, query_traces
-
 
 _RECOVERY_LOG_TERMS = ("rollback", "returned toward baseline", "recovery")
 

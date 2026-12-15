@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 import re
+from collections.abc import Sequence
 
 
 def top1_hypothesis_accuracy(predicted_ids: Sequence[str], expected_id: str) -> float:
@@ -85,9 +85,9 @@ def text_concept_match(text: str, concept_groups: Sequence[Sequence[str]]) -> fl
 
 def _normalize_recovery_terms(text: str) -> str:
     """Canonicalize common equivalent operational terms, not general semantics."""
-    text = re.sub(r"\broll(?:ed|ing)?[\s-]+back\b", "rollback", text, flags=re.I)
-    text = re.sub(r"\bthrottl(?:e[sd]?|ing)\b", "throttle", text, flags=re.I)
-    return re.sub(r"\bpermissions?\b", "permission", text, flags=re.I)
+    text = re.sub(r"\broll(?:ed|ing)?[\s-]+back\b", "rollback", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bthrottl(?:e[sd]?|ing)\b", "throttle", text, flags=re.IGNORECASE)
+    return re.sub(r"\bpermissions?\b", "permission", text, flags=re.IGNORECASE)
 
 
 def recovery_action_concept_match(

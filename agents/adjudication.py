@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 
+from agents.root_cause import Hypothesis
 from graph.evidence import EvidenceItem
 from graph.state import AgentFinding, InvestigationState, append_finding
-from agents.root_cause import Hypothesis
 
 
 @dataclass(frozen=True)
@@ -71,7 +71,6 @@ def adjudicate_hypotheses(state: InvestigationState) -> tuple[list[Hypothesis], 
     for hypothesis in hypotheses:
         confidence = hypothesis.confidence
         status = hypothesis.status
-        relationship_roles = {relationship.role for relationship in hypothesis.causal_relationships}
 
         if hypothesis.hypothesis_id == "H1":
             confidence = min(1.0, confidence * 0.55 + (0.15 if temporal else 0.0) + (0.15 if causal else 0.0) + (0.10 if recovery else 0.0))

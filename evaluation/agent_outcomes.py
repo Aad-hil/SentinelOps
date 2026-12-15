@@ -134,7 +134,7 @@ def build_incident_target(scenarios, examples, graph):
             start = perf_counter()
             try:
                 state = graph.invoke(initial_state(by_id[case_id]))
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 output["error"] = type(exc).__name__
             else:
                 output.update(extract_incident(state))
@@ -316,7 +316,7 @@ def build_approval_target(scenarios, examples):
                     output["retry_interrupted"] = bool(retry.interrupts)
                     output["retry_has_work"] = bool(retry.next)
                     output["retry_validation_error"] = retry.values.get("approval_validation_error")
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             output["error"] = type(exc).__name__
         return output
 
@@ -510,7 +510,7 @@ def main():
         print("Overall:", "PASS" if report["passed"] else "FAIL")
         print("Saved:", args.export)
         return 0 if report["passed"] else 1
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         print(f"Agent outcome evaluation incomplete: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 

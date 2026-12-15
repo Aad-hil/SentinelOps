@@ -1,6 +1,6 @@
 from graph.investigation import build_investigation_graph
-from simulator.scenarios import build_incident_002_evidence
 from observability.tracing import traced_node
+from simulator.scenarios import build_incident_002_evidence
 
 
 def test_traced_node_records_successful_execution():
@@ -73,7 +73,9 @@ def test_traced_node_emits_an_opentelemetry_span():
     from opentelemetry.sdk.resources import Resource
     from opentelemetry.sdk.trace import TracerProvider
     from opentelemetry.sdk.trace.export import SimpleSpanProcessor
-    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
+        InMemorySpanExporter,
+    )
 
     exporter = InMemorySpanExporter()
     provider = TracerProvider(resource=Resource.create({"service.name": "sentinelops-test"}))
@@ -98,7 +100,7 @@ def test_configure_telemetry_can_enable_an_otlp_exporter(monkeypatch):
     monkeypatch.setenv("SENTINELOPS_OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4317")
     monkeypatch.setenv("SENTINELOPS_OTEL_CONSOLE", "false")
 
-    import observability.tracing as tracing
+    from observability import tracing
 
     tracing._provider_configured = False
     tracing.configure_telemetry()
@@ -126,7 +128,9 @@ def test_opentelemetry_spans_use_the_same_trace_id_and_shared_parent():
     from opentelemetry.sdk.resources import Resource
     from opentelemetry.sdk.trace import TracerProvider
     from opentelemetry.sdk.trace.export import SimpleSpanProcessor
-    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
+        InMemorySpanExporter,
+    )
 
     exporter = InMemorySpanExporter()
     provider = TracerProvider(resource=Resource.create({"service.name": "sentinelops-test"}))

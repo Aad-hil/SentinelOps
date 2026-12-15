@@ -17,7 +17,6 @@ from simulator.benchmark import build_all_benchmark_incidents
 from simulator.evidence import EvidenceBundle, build_evidence_bundle
 from tools.call_tracking import capture_tool_calls
 
-
 TOOL_SELECTION_TARGET = 0.95
 
 # Reference policy, NOT read from supervisor plans, code or observed calls.
@@ -157,8 +156,8 @@ def format_report(results: tuple[ToolSelectionResult, ...]) -> str:
         "Method: exact match of actual unique tool names (offline)",
         f"Cases: {len(results)}",
         f"Correct tool sets: {sum(r.correct for r in results)}/{len(results)}",
-        f"Tool selection accuracy: {accuracy:.3f} ({accuracy:.2%}) | "
-        f"target >= {TOOL_SELECTION_TARGET:.0%} | {'PASS' if accuracy >= TOOL_SELECTION_TARGET else 'FAIL'}",
+        (f"Tool selection accuracy: {accuracy:.3f} ({accuracy:.2%}) | "
+        f"target >= {TOOL_SELECTION_TARGET:.0%} | {'PASS' if accuracy >= TOOL_SELECTION_TARGET else 'FAIL'}"),
         "",
         "Case results:",
     ]
@@ -199,7 +198,7 @@ def main() -> int:
         if args.export:
             print(f"Saved tool selection traces: {args.export}")
         return 0 if passed else 1
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         print(f"Tool selection evaluation incomplete: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 

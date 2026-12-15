@@ -1,4 +1,4 @@
-from simulator.benchmark import build_all_benchmark_incidents, build_benchmark_incident
+from simulator.benchmark import build_benchmark_incident
 from simulator.evidence import EvidenceBundle, build_evidence_bundle
 from simulator.generator import (
     generate_incident_002_deployments,

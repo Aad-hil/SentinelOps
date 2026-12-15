@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from graph.state import InvestigationState
 from memory.models import IncidentMemory
@@ -32,7 +32,7 @@ def build_incident_memory(state: InvestigationState) -> IncidentMemory:
         )
         resolution_summary = adjudication.rationale
 
-    completed_at = datetime.now(timezone.utc)
+    completed_at = datetime.now(UTC)
     return IncidentMemory(
         incident_id=incident.incident_id,
         service=incident.service,

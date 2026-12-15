@@ -9,7 +9,11 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from evaluation.tool_selection import ToolSelectionCase, build_cases, initial_state_for_case
+from evaluation.tool_selection import (
+    ToolSelectionCase,
+    build_cases,
+    initial_state_for_case,
+)
 from graph.investigation import build_investigation_graph
 from tools.call_tracking import ToolInvocation, capture_tool_invocations
 
@@ -188,10 +192,10 @@ def format_report(results: tuple[CaseResult, ...]) -> str:
         "Method: effective argument contracts (offline)",
         f"Cases: {len(results)}",
         f"Correct tool calls: {summary['correct_calls']}/{summary['total_calls']}",
-        f"Tool argument correctness: {summary['accuracy']:.3f} ({summary['accuracy']:.2%}) | "
-        f"target >= {ARGUMENT_TARGET:.0%} | {'PASS' if accuracy_pass else 'FAIL'}",
-        f"Required argument coverage: {summary['covered_patterns']}/{summary['expected_patterns']} "
-        f"({summary['coverage']:.2%}) | target = 100% | {'PASS' if coverage_pass else 'FAIL'}",
+        (f"Tool argument correctness: {summary['accuracy']:.3f} ({summary['accuracy']:.2%}) | "
+        f"target >= {ARGUMENT_TARGET:.0%} | {'PASS' if accuracy_pass else 'FAIL'}"),
+        (f"Required argument coverage: {summary['covered_patterns']}/{summary['expected_patterns']} "
+        f"({summary['coverage']:.2%}) | target = 100% | {'PASS' if coverage_pass else 'FAIL'}"),
         f"Overall: {'PASS' if summary['passed'] else 'FAIL'}",
         "",
         "Case results:",
@@ -225,7 +229,7 @@ def main() -> int:
         if args.export:
             print(f"Saved argument checks: {args.export}")
         return 0 if summary["passed"] else 1
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         print(f"Tool argument evaluation incomplete: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 

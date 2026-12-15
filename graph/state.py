@@ -1,9 +1,8 @@
 from dataclasses import dataclass
 from typing import Any, TypedDict
 
-from simulator.evidence import EvidenceBundle
-
 from graph.evidence import EvidenceItem
+from simulator.evidence import EvidenceBundle
 
 
 @dataclass(frozen=True)

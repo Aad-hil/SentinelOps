@@ -2,7 +2,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
-
 LogLevel = Literal["DEBUG", "INFO", "WARN", "ERROR"]
 Severity = Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
 

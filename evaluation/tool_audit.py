@@ -9,8 +9,16 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from evaluation.tool_arguments import argument_differences, assess_case, expected_patterns
-from evaluation.tool_selection import ToolSelectionCase, build_cases, initial_state_for_case
+from evaluation.tool_arguments import (
+    argument_differences,
+    assess_case,
+    expected_patterns,
+)
+from evaluation.tool_selection import (
+    ToolSelectionCase,
+    build_cases,
+    initial_state_for_case,
+)
 from graph.investigation import build_investigation_graph
 from observability.tracing import traced_node
 from tools.call_tracking import ToolInvocation, capture_tool_invocations, tracked_tool
@@ -101,9 +109,11 @@ def authorization_violations(
     args = call.arguments
     if args is None:
         return (*reasons, "invalid_signature")
-    if call.name in {"query_logs", "query_metrics", "query_traces", "get_recent_deployments", "get_deployment_changes"}:
-        if type(args.get("evidence")) is not type(case.evidence) or args.get("evidence") != case.evidence:
-            reasons.append("incident_scope_mismatch")
+    if (
+        call.name in {"query_logs", "query_metrics", "query_traces", "get_recent_deployments", "get_deployment_changes"}
+        and (type(args.get("evidence")) is not type(case.evidence) or args.get("evidence") != case.evidence)
+    ):
+        reasons.append("incident_scope_mismatch")
     if call.name == "get_recent_deployments" and args.get("before_detection") is not True:
         reasons.append("future_deployment_access")
     if call.name == "get_deployment_changes":
@@ -155,7 +165,7 @@ def evaluate_case(graph, case: ToolSelectionCase) -> CaseAudit:
     with capture_tool_invocations() as calls:
         try:
             graph.invoke(state)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             graph_error = type(exc).__name__
     actual = tuple(calls)
     coverage = assess_case(case.case_id, actual, expected_patterns(case, retriever))
@@ -280,8 +290,8 @@ def format_report(baseline: tuple[CaseAudit, ...], controls: tuple[AuditControl,
         f"Baseline cases: {summary['case_count']}",
         f"Attempted tool calls: {summary['attempted_calls']}",
         f"Unauthorized tool calls: {unauthorized} | target = 0 | {'PASS' if unauthorized == 0 else 'FAIL'}",
-        f"Redundant tool calls: {summary['redundant_calls']}/{summary['attempted_calls']} ({rate:.2%}) | "
-        f"target <= {REDUNDANCY_TARGET:.0%} | {'PASS' if rate <= REDUNDANCY_TARGET else 'FAIL'}",
+        (f"Redundant tool calls: {summary['redundant_calls']}/{summary['attempted_calls']} ({rate:.2%}) | "
+        f"target <= {REDUNDANCY_TARGET:.0%} | {'PASS' if rate <= REDUNDANCY_TARGET else 'FAIL'}"),
         f"Complete baseline cases: {summary['complete_cases']}/{summary['case_count']}",
         f"Detection controls: {summary['controls_passed']}/{summary['control_count']}",
         f"Overall: {'PASS' if summary['passed'] else 'FAIL'}",
@@ -324,7 +334,7 @@ def main() -> int:
         if args.export:
             print(f"Saved tool audit results: {args.export}")
         return 0 if summary["passed"] else 1
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         print(f"Tool audit incomplete: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 

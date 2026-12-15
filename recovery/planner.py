@@ -1,6 +1,5 @@
-from recovery.models import RecoveryPlan, RecoveryStep
 from graph.state import InvestigationState
-
+from recovery.models import RecoveryPlan, RecoveryStep
 
 # Conservative, hypothesis-driven recovery templates. These remain proposals only;
 # the Safety Agent and human approval checkpoint control production changes.

@@ -58,7 +58,7 @@ def normalize_model_subqueries(query: str, subqueries: object) -> list[str]:
     The stored trace still contains only canonical effective queries.
     """
     if not isinstance(subqueries, list):
-        raise ValueError(f"Decomposition subqueries must be an array; got {type(subqueries).__name__}")
+        raise ValueError(f"Decomposition subqueries must be an array; got {type(subqueries).__name__}")  # noqa: TRY004
     if len(subqueries) > MAX_SUBQUERIES:
         raise ValueError(f"Decomposition returned {len(subqueries)} subqueries; maximum is {MAX_SUBQUERIES}")
     for index, item in enumerate(subqueries, 1):

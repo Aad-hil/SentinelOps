@@ -8,7 +8,6 @@ from dotenv import load_dotenv
 
 from memory.models import IncidentMemory
 
-
 # Load the project's local .env when present. Existing process environment
 # variables still take precedence, so CI and production configuration remain
 # compatible with normal environment-based configuration.
@@ -204,16 +203,14 @@ class PostgresIncidentMemoryRepository:
 
     def get(self, incident_id: str) -> IncidentMemory | None:
         """Return one incident memory by ID, or None when it does not exist."""
-        with self._connect() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute(SELECT_ONE_SQL, (incident_id,))
-                row = cursor.fetchone()
+        with self._connect() as connection, connection.cursor() as cursor:
+            cursor.execute(SELECT_ONE_SQL, (incident_id,))
+            row = cursor.fetchone()
         return _row_to_memory(row) if row else None
 
     def list_all(self) -> list[IncidentMemory]:
         """Return incident memories ordered by completion time."""
-        with self._connect() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute(SELECT_ALL_SQL)
-                rows = cursor.fetchall()
+        with self._connect() as connection, connection.cursor() as cursor:
+            cursor.execute(SELECT_ALL_SQL)
+            rows = cursor.fetchall()
         return [_row_to_memory(row) for row in rows]

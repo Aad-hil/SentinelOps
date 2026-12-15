@@ -6,8 +6,8 @@ from agents.adjudication import run_adjudication_agent
 from agents.critic import run_critic_agent
 from agents.deployment import run_deployment_agent
 from agents.knowledge import run_knowledge_agent
-from agents.root_cause import run_root_cause_agent
 from agents.recovery import run_recovery_agent
+from agents.root_cause import run_root_cause_agent
 from agents.safety import run_safety_agent
 from agents.supervisor import run_supervisor
 from agents.telemetry import run_telemetry_agent

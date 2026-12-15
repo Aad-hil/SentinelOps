@@ -28,22 +28,25 @@ def run_human_approval_checkpoint(
             ),
             "recovery_plan": state.get("recovery_plan"),
             "instructions": "Resume with {'approved': true|false, 'reviewer': '<name>'}.",
+            "validation_error": state.get("approval_validation_error"),
         }
     )
 
+    # Return an error update and let the graph route to a fresh interrupt.
+    # Throwing here can leave a failed checkpoint that is no longer scheduled.
     if not isinstance(decision, dict):
-        raise ValueError("human approval response must be a dictionary")
+        return {"approval_validation_error": "Human approval response must be a dictionary."}
 
     approved = decision.get("approved")
     reviewer = decision.get("reviewer")
     if not isinstance(approved, bool):
-        raise ValueError("human approval response must include boolean 'approved'")
-    if not isinstance(reviewer, str):
-        raise ValueError("human approval response must include string 'reviewer'")
+        return {"approval_validation_error": "A boolean approved value is required."}
+    if not isinstance(reviewer, str) or not reviewer.strip():
+        return {"approval_validation_error": "A nonblank reviewer is required."}
 
     update = record_human_approval(
         state,
         approved=approved,
         reviewer=reviewer,
     )
-    return update
+    return {**update, "approval_validation_error": None}

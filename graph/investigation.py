@@ -56,7 +56,13 @@ def _skip_human_approval_checkpoint(state: InvestigationState) -> dict[str, Any]
 
 
 def _route_after_human_approval(state: InvestigationState) -> str:
-    """Finish the graph after the human decision has been applied."""
+    """Re-prompt after invalid input; otherwise finish after the human decision."""
+    if (
+        state.get("approval_required")
+        and state.get("investigation_status") == "awaiting_human_approval"
+        and state.get("approval_validation_error")
+    ):
+        return "retry_approval"
     return state.get("investigation_status", "complete")
 
 
@@ -116,6 +122,7 @@ def build_investigation_graph(
         "human_approval",
         _route_after_human_approval,
         {
+            "retry_approval": "human_approval",
             "approved_for_execution": END,
             "blocked": END,
             "complete": END,

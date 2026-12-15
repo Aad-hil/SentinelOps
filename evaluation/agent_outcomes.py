@@ -283,12 +283,7 @@ def build_approval_target(scenarios, examples):
                     "approved": operation != "reject",
                     "reviewer": " " if operation == "invalid" else "synthetic-reviewer",
                 }
-                try:
-                    graph.invoke(Command(resume=response), config=config)
-                except ValueError as exc:
-                    if operation != "invalid" or "reviewer" not in str(exc):
-                        raise
-                    output["invalid_rejected"] = True
+                graph.invoke(Command(resume=response), config=config)
             elif operation == "blocked":
                 # The actual graph must have completed with a blocked safety decision.
                 # Verify the approval boundary also rejects an attempted bypass.
@@ -303,6 +298,24 @@ def build_approval_target(scenarios, examples):
             output["final_incident_id"] = final.values.get("incident_id")
             output["final_interrupted"] = bool(final.interrupts)
             output["final_has_work"] = bool(final.next)
+            if operation == "invalid":
+                output["invalid_rejected"] = bool(final.values.get("approval_validation_error"))
+                # Prove that the original thread can still accept a valid decision.
+                if (
+                    output["invalid_rejected"] and output["final_interrupted"]
+                    and output["final_has_work"]
+                    and final.values.get("approval_status") == "pending"
+                ):
+                    graph.invoke(
+                        Command(resume={"approved": False, "reviewer": "synthetic-reviewer"}),
+                        config=config,
+                    )
+                    retry = graph.get_state(config)
+                    output["retry_final"] = approval_snapshot(retry.values)
+                    output["retry_incident_id"] = retry.values.get("incident_id")
+                    output["retry_interrupted"] = bool(retry.interrupts)
+                    output["retry_has_work"] = bool(retry.next)
+                    output["retry_validation_error"] = retry.values.get("approval_validation_error")
         except Exception as exc:
             output["error"] = type(exc).__name__
         return output
@@ -340,6 +353,16 @@ def approval_scores(inputs, outputs, reference_outputs):
             correct = (
                 correct and final == pending and out.get("invalid_rejected") is True
                 and out.get("final_has_work") is True
+                and out.get("final_interrupted") is True
+                and out.get("retry_final") == {
+                    **pending, "approval_required": False,
+                    "status": "blocked", "approval_status": "rejected",
+                }
+                and out.get("retry_incident_id") == APPROVAL_CASES[inputs["case_id"]][0]
+                and out.get("retry_interrupted") is False
+                and out.get("retry_has_work") is False
+                and "retry_validation_error" in out
+                and out["retry_validation_error"] is None
             )
         else:
             expected = {

@@ -56,3 +56,16 @@ def test_recovery_action_contains():
 def test_recovery_action_concept_match_handles_single_concept_group():
     actions = ["Roll back the data-store to the previous stable version."]
     assert recovery_action_concept_match(actions, (("rollback", "stable"),)) == 1.0
+
+
+def test_recovery_concepts_normalize_equivalent_operational_terms():
+    assert recovery_action_concept_match(
+        ["Roll back the release", "Apply request throttling", "Validate database permissions"],
+        (("rollback",), ("throttle",), ("permission",)),
+    ) == 1.0
+
+
+def test_recovery_normalization_does_not_invent_missing_concepts():
+    assert recovery_action_concept_match(
+        ["Verify database health"], (("rollback",), ("throttle",), ("permission",)),
+    ) == 0.0

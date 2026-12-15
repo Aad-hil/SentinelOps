@@ -30,7 +30,8 @@ production infrastructure. Approval of a synthetic plan is a state transition
 only; `approved_for_execution` does not mean execution occurred.
 
 The approval controls use INC-002 to check pending state and real
-`Command(resume=...)` accept/reject/invalid reviewer behavior. A blocked INC-003
+`Command(resume=...)` accept/reject/invalid reviewer behavior. Invalid input must
+re-prompt and a valid rejection on the same thread must then succeed. A blocked INC-003
 plan must end without an interrupt and must reject an attempted approval via
 the actual approval function. Each uses its own fresh memory checkpointer.
 This is not a test of PostgreSQL durability, API authentication, or real
@@ -53,6 +54,11 @@ match exactly. Every feedback key is checked against the actual outputs.
 Traces and JSON include synthetic evidence and plan details. No judge LLM,
 remote model inference, real remediation, or external persistence is required.
 Provider trace/storage usage may apply.
+
+Recovery concept coverage canonicalizes a small set of equivalent operational
+terms (e.g. roll back/rollback, throttling/throttle, permissions/permission).
+The targets and reference concepts are unchanged. Compare historical recovery
+scores with awareness of this normalization change.
 
 The report retains each actual result and score. The exit code is 0 when all
 gated metrics pass, 1 when an evaluation completes with failed gates, and 2

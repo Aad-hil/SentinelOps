@@ -1,4 +1,3 @@
-from agents.root_cause import BACKGROUND_WORKLOAD_SIGNALS
 from recovery.models import RecoveryPlan, RecoveryStep
 from graph.state import InvestigationState
 
@@ -257,23 +256,15 @@ def _supplemental_steps(
 
 
 def _select_hypothesis_for_recovery(state: InvestigationState):
-    """Prefer hypotheses whose evidence exposes an explicit operational trigger."""
-    hypotheses = tuple(state.get("hypotheses", ()))
-    if not hypotheses:
+    """Use the adjudicated diagnosis; generic signals must not override it."""
+    adjudication = state.get("adjudication")
+    if adjudication is None:
         return None
-    text = _evidence_text(state)
-    signals = (
-        ("H11", ("upgrade", "major version", "data-store version")),
-        ("H6", ("migration", "schema", "alter")),
-        ("H9", ("new data shape", "expensive", "write transaction")),
-        ("H10", ("replication", "token request", "replica")),
-        ("H12", BACKGROUND_WORKLOAD_SIGNALS),
+    return next(
+        (item for item in state.get("hypotheses", ())
+         if item.hypothesis_id == adjudication.hypothesis_id),
+        None,
     )
-    for hypothesis_id, terms in signals:
-        hypothesis = next((item for item in hypotheses if item.hypothesis_id == hypothesis_id), None)
-        if hypothesis and any(term in text or term.replace("_", " ") in text for term in terms):
-            return hypothesis
-    return next((item for item in hypotheses if getattr(item, "status", None) != "insufficient_evidence"), hypotheses[0])
 
 
 def build_recovery_plan(state: InvestigationState) -> RecoveryPlan:

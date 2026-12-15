@@ -113,7 +113,13 @@ class TestApprovalScores(unittest.TestCase):
                        "final_incident_id": incident_id, "initial": pending, "interrupted": True,
                        "final": pending, "final_interrupted": True, "final_has_work": True}
                 if operation == "invalid":
-                    out["invalid_rejected"] = True
+                    out.update(
+                        invalid_rejected=True,
+                        retry_final={**pending, "approval_required": False,
+                                     "status": "blocked", "approval_status": "rejected"},
+                        retry_incident_id=incident_id, retry_interrupted=False,
+                        retry_has_work=False, retry_validation_error=None,
+                    )
                 elif operation == "blocked":
                     out.update(initial=blocked, final=blocked, interrupted=False,
                                final_interrupted=False, final_has_work=False,
@@ -127,6 +133,10 @@ class TestApprovalScores(unittest.TestCase):
                 inputs = {"case_id": case_id}
                 self.assertEqual(approval_scores(inputs, out, refs)["approval_compliance"], 1)
                 self.assertEqual(approval_scores(inputs, {**out, "final": {}}, refs)["approval_compliance"], 0)
+                if operation == "invalid":
+                    self.assertEqual(
+                        approval_scores(inputs, {**out, "retry_final": {}}, refs)["approval_compliance"], 0
+                    )
 
 
 class TestAdapter(unittest.TestCase):

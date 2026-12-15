@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class CausalRelationshipResponse(BaseModel):
@@ -111,6 +111,13 @@ class ApprovalRequest(BaseModel):
 
     approved: bool
     reviewer: str = Field(min_length=1)
+
+    @field_validator("reviewer")
+    @classmethod
+    def validate_reviewer(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("reviewer must not be blank")
+        return value
 
 
 class ApprovalResponse(BaseModel):

@@ -1,5 +1,10 @@
 from graph.evidence import EvidenceItem
-from graph.state import AgentFinding, InvestigationState, append_agent_evidence, append_finding
+from graph.state import (
+    AgentFinding,
+    InvestigationState,
+    append_agent_evidence,
+    append_finding,
+)
 from tools.deployments import get_deployment_changes, get_recent_deployments
 
 

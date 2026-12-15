@@ -1,7 +1,6 @@
-from typing import Callable
+from collections.abc import Callable
 
 from graph.state import InvestigationState
-
 
 ToolRunner = Callable[[InvestigationState], dict]
 

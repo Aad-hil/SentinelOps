@@ -76,7 +76,7 @@ class BedrockEmbeddingProvider:
         payload = json.loads(body)
         embedding = payload.get("embedding")
         if not isinstance(embedding, list):
-            raise ValueError("Bedrock response did not contain an embedding")
+            raise ValueError("Bedrock response did not contain an embedding")  # noqa: TRY004
         if len(embedding) != self.dimension:
             raise ValueError(
                 f"Expected {self.dimension} dimensions, got {len(embedding)}"

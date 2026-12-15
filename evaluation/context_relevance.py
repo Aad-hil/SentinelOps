@@ -143,8 +143,8 @@ def capture(
     min_score: float = TOPIC_MIN_SCORE,
     decomposition_model: str = DECOMPOSITION_MODEL, decomposition_timeout: float = 600,
 ) -> dict:
-    from rag.query_decomposition import decompose_ollama
     from rag.hierarchical import select_hierarchical_topics
+    from rag.query_decomposition import decompose_ollama
     from rag.reranking import LocalCrossEncoderReranker, select_adaptive_topics
     from scripts.evaluate_retrieval import (
         build_evaluation_retriever,

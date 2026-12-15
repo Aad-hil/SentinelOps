@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 import re
+from collections.abc import Sequence
 
 
 def top1_hypothesis_accuracy(predicted_ids: Sequence[str], expected_id: str) -> float:
@@ -83,12 +83,22 @@ def text_concept_match(text: str, concept_groups: Sequence[Sequence[str]]) -> fl
     return concept_coverage([text], concept_groups)
 
 
+def _normalize_recovery_terms(text: str) -> str:
+    """Canonicalize common equivalent operational terms, not general semantics."""
+    text = re.sub(r"\broll(?:ed|ing)?[\s-]+back\b", "rollback", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bthrottl(?:e[sd]?|ing)\b", "throttle", text, flags=re.IGNORECASE)
+    return re.sub(r"\bpermissions?\b", "permission", text, flags=re.IGNORECASE)
+
+
 def recovery_action_concept_match(
     recovery_actions: Sequence[str],
     concept_groups: Sequence[Sequence[str]],
 ) -> float:
-    """Measure recovery intent coverage without requiring exact wording."""
-    return concept_coverage(recovery_actions, concept_groups)
+    """Measure recovery intent coverage with limited operational-term normalization."""
+    return concept_coverage(
+        [_normalize_recovery_terms(action) for action in recovery_actions],
+        [[_normalize_recovery_terms(phrase) for phrase in group] for group in concept_groups],
+    )
 
 
 def evidence_term_coverage(

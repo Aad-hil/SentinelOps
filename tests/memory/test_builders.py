@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from memory.builders import build_incident_memory
 from simulator.scenarios import build_incident_002_evidence
@@ -14,8 +14,8 @@ def test_build_incident_memory_uses_adjudicated_hypothesis():
         "adjudication": None,
     }
 
-    from agents.root_cause import generate_hypotheses
     from agents.adjudication import adjudicate_hypotheses
+    from agents.root_cause import generate_hypotheses
     from graph.evidence import EvidenceItem
 
     state["evidence_items"] = [
@@ -23,7 +23,7 @@ def test_build_incident_memory_uses_adjudicated_hypothesis():
             source="deployment:web-2025.01.09.3",
             evidence_type="deployment",
             observation="deployment query_fingerprint=q7f2 query_path=update_records",
-            timestamp=datetime(2025, 1, 9, 1, 22, tzinfo=timezone.utc),
+            timestamp=datetime(2025, 1, 9, 1, 22, tzinfo=UTC),
             relevance=1.0,
             agent="deployment",
         ),
@@ -31,7 +31,7 @@ def test_build_incident_memory_uses_adjudicated_hypothesis():
             source="log:2025-01-09T01:42:00+00:00",
             evidence_type="log",
             observation="primary database saturation caused elevated update error rate",
-            timestamp=datetime(2025, 1, 9, 1, 42, tzinfo=timezone.utc),
+            timestamp=datetime(2025, 1, 9, 1, 42, tzinfo=UTC),
             relevance=1.0,
             agent="telemetry",
         ),
@@ -39,7 +39,7 @@ def test_build_incident_memory_uses_adjudicated_hypothesis():
             source="rollback",
             evidence_type="recovery",
             observation="rollback completed and error rate returned toward baseline",
-            timestamp=datetime(2025, 1, 9, 1, 56, tzinfo=timezone.utc),
+            timestamp=datetime(2025, 1, 9, 1, 56, tzinfo=UTC),
             relevance=1.0,
             agent="telemetry",
         ),

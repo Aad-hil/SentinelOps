@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from memory.models import IncidentMemory
 
@@ -15,8 +15,8 @@ def test_incident_memory_builds_deterministic_search_text():
         root_cause_confidence=0.95,
         resolution_summary="Problematic deployment was rolled back and service recovered.",
         recovery_action="Rollback deployment web-2025.01.09.3",
-        created_at=datetime(2025, 1, 9, 1, 26, tzinfo=timezone.utc),
-        completed_at=datetime(2025, 1, 9, 1, 56, tzinfo=timezone.utc),
+        created_at=datetime(2025, 1, 9, 1, 26, tzinfo=UTC),
+        completed_at=datetime(2025, 1, 9, 1, 56, tzinfo=UTC),
     )
 
     text = memory.to_search_text()

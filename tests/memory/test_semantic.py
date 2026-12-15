@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from qdrant_client import QdrantClient
 
@@ -34,8 +34,8 @@ def make_memory() -> IncidentMemory:
         root_cause_confidence=0.95,
         resolution_summary="The problematic deployment was rolled back.",
         recovery_action="Rollback deployment and verify recovery.",
-        created_at=datetime(2025, 1, 9, 1, 26, tzinfo=timezone.utc),
-        completed_at=datetime(2025, 1, 9, 1, 56, tzinfo=timezone.utc),
+        created_at=datetime(2025, 1, 9, 1, 26, tzinfo=UTC),
+        completed_at=datetime(2025, 1, 9, 1, 56, tzinfo=UTC),
     )
 
 

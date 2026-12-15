@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from graph.evidence import EvidenceItem, append_evidence
 from graph.investigation import build_investigation_graph
@@ -6,7 +6,7 @@ from simulator.scenarios import build_incident_002_evidence
 
 
 def test_evidence_item_validates_required_fields_and_relevance():
-    timestamp = datetime.now(timezone.utc)
+    timestamp = datetime.now(UTC)
     item = EvidenceItem(
         source="metric:db_cpu",
         evidence_type="metric",

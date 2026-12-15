@@ -131,3 +131,19 @@ def test_unknown_incident_returns_404() -> None:
 
 
     assert response.status_code == 404
+
+
+def test_blank_reviewer_is_rejected_without_advancing_checkpoint() -> None:
+    started = client.post("/api/v1/investigations", json={"incident_id": "INC-002"})
+    assert started.status_code == 200
+    invalid = client.post(
+        "/api/v1/investigations/INC-002/approval",
+        json={"approved": True, "reviewer": " "},
+    )
+    assert invalid.status_code == 422
+    valid = client.post(
+        "/api/v1/investigations/INC-002/approval",
+        json={"approved": False, "reviewer": "Aadhil"},
+    )
+    assert valid.status_code == 200
+    assert valid.json()["approval_status"] == "rejected"

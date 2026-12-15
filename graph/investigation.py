@@ -6,8 +6,8 @@ from agents.adjudication import run_adjudication_agent
 from agents.critic import run_critic_agent
 from agents.deployment import run_deployment_agent
 from agents.knowledge import run_knowledge_agent
-from agents.root_cause import run_root_cause_agent
 from agents.recovery import run_recovery_agent
+from agents.root_cause import run_root_cause_agent
 from agents.safety import run_safety_agent
 from agents.supervisor import run_supervisor
 from agents.telemetry import run_telemetry_agent
@@ -56,7 +56,13 @@ def _skip_human_approval_checkpoint(state: InvestigationState) -> dict[str, Any]
 
 
 def _route_after_human_approval(state: InvestigationState) -> str:
-    """Finish the graph after the human decision has been applied."""
+    """Re-prompt after invalid input; otherwise finish after the human decision."""
+    if (
+        state.get("approval_required")
+        and state.get("investigation_status") == "awaiting_human_approval"
+        and state.get("approval_validation_error")
+    ):
+        return "retry_approval"
     return state.get("investigation_status", "complete")
 
 
@@ -116,6 +122,7 @@ def build_investigation_graph(
         "human_approval",
         _route_after_human_approval,
         {
+            "retry_approval": "human_approval",
             "approved_for_execution": END,
             "blocked": END,
             "complete": END,

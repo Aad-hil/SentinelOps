@@ -101,3 +101,33 @@ def test_plan_supports_all_generic_hypothesis_templates():
         plan = build_recovery_plan(make_state(adjudication=adjudication))
         assert plan.steps
         assert plan.readiness == "ready_for_review"
+
+
+def test_migration_signal_does_not_override_adjudicated_permission_failure():
+    """INC-011 exposed a generic migration signal overriding the final diagnosis."""
+    adjudication = SimpleNamespace(
+        hypothesis_id="H8",
+        confidence=0.95,
+        temporal_support=False,
+        causal_support=False,
+        recovery_support=False,
+        alternative_gaps=(),
+    )
+    permission = SimpleNamespace(
+        hypothesis_id="H8", causal_evidence=("permissions-evidence",),
+        causal_score=0.8, supporting_evidence=("permissions",),
+    )
+    migration = SimpleNamespace(
+        hypothesis_id="H6", causal_evidence=("migration-evidence",),
+        causal_score=0.7, supporting_evidence=("migration",),
+    )
+    plan = build_recovery_plan(make_state(
+        adjudication=adjudication,
+        hypotheses=(permission, migration),
+        evidence_items=[SimpleNamespace(source="log", observation="migration insert permission failure")],
+    ))
+    assert plan.hypothesis_id == "H8"
+    assert plan.readiness == "verification_required"
+    assert any("correct-permissions" in step.step_id for step in plan.steps)
+    assert any("revert-write-path" in step.step_id for step in plan.steps)
+    assert not any("prepare-stabilize-migration" == step.step_id for step in plan.steps)

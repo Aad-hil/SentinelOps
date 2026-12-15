@@ -2,7 +2,6 @@ from datetime import UTC, datetime
 
 from simulator.models import GroundTruth, Incident
 
-
 INCIDENT_001 = Incident(
     incident_id="INC-001",
     service="checkout-service",

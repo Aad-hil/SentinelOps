@@ -1,9 +1,8 @@
 from dataclasses import dataclass
 from typing import Any, TypedDict
 
-from simulator.evidence import EvidenceBundle
-
 from graph.evidence import EvidenceItem
+from simulator.evidence import EvidenceBundle
 
 
 @dataclass(frozen=True)
@@ -39,6 +38,7 @@ class InvestigationState(TypedDict, total=False):
     safety_decision: Any
     approval_required: bool
     approval_status: str
+    approval_validation_error: str | None
     observability_events: list[dict[str, Any]]
     otel_trace_id: str
     otel_parent_span_id: str

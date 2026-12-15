@@ -1,7 +1,11 @@
 from graph.evidence import EvidenceItem
-from graph.state import AgentFinding, InvestigationState, append_agent_evidence, append_finding
+from graph.state import (
+    AgentFinding,
+    InvestigationState,
+    append_agent_evidence,
+    append_finding,
+)
 from tools.knowledge import search_knowledge
-
 
 _RUNBOOK_HINTS = {
     "database": ("runbooks/database-high-cpu.md", "runbooks/database-query-latency.md"),

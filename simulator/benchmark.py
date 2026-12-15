@@ -21,7 +21,6 @@ from simulator.models import (
     TraceSpan,
 )
 
-
 _CASES_PATH = Path(__file__).parents[1] / "evaluation" / "incident_cases.json"
 
 

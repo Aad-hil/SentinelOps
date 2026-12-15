@@ -11,7 +11,11 @@ from pathlib import Path
 from typing import Any
 
 from evaluation.tool_arguments import expected_patterns
-from evaluation.tool_selection import ToolSelectionCase, build_cases, initial_state_for_case
+from evaluation.tool_selection import (
+    ToolSelectionCase,
+    build_cases,
+    initial_state_for_case,
+)
 from graph.investigation import build_investigation_graph
 from tools.call_tracking import ToolExecution, capture_tool_executions
 
@@ -73,7 +77,7 @@ def evaluate_case(graph, case: ToolSelectionCase, *, fault: type[Exception] | No
     with capture_tool_executions() as executions:
         try:
             graph.invoke(initial_state)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             # Retain all attempted outcomes even if the graph aborts.
             graph_error = type(exc).__name__
     actual = Counter(call.name for call in executions)
@@ -133,12 +137,12 @@ def format_report(baseline: tuple[CaseResult, ...], controls: tuple[FaultControl
         f"Baseline cases: {summary['case_count']}",
         f"Successful tool calls: {summary['successful_calls']}/{summary['attempted_calls']}",
         f"Failed tool calls: {summary['failed_calls']}",
-        f"Tool execution success rate: {rate:.3f} ({rate:.2%}) | "
-        f"target >= {EXECUTION_TARGET:.0%} | {'PASS' if rate >= EXECUTION_TARGET else 'FAIL'}",
-        f"Complete baseline cases: {summary['complete_cases']}/{summary['case_count']} "
-        f"| {'PASS' if summary['complete_cases'] == summary['case_count'] else 'FAIL'}",
-        f"Fault detection controls: {summary['fault_controls_passed']}/{summary['fault_control_count']} "
-        f"| {'PASS' if summary['fault_controls_passed'] == summary['fault_control_count'] else 'FAIL'}",
+        (f"Tool execution success rate: {rate:.3f} ({rate:.2%}) | "
+        f"target >= {EXECUTION_TARGET:.0%} | {'PASS' if rate >= EXECUTION_TARGET else 'FAIL'}"),
+        (f"Complete baseline cases: {summary['complete_cases']}/{summary['case_count']} "
+        f"| {'PASS' if summary['complete_cases'] == summary['case_count'] else 'FAIL'}"),
+        (f"Fault detection controls: {summary['fault_controls_passed']}/{summary['fault_control_count']} "
+        f"| {'PASS' if summary['fault_controls_passed'] == summary['fault_control_count'] else 'FAIL'}"),
         f"Overall: {'PASS' if summary['passed'] else 'FAIL'}",
         "",
         "Baseline results by tool:",
@@ -189,7 +193,7 @@ def main() -> int:
         if args.export:
             print(f"Saved tool execution results: {args.export}")
         return 0 if summary["passed"] else 1
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         print(f"Tool execution evaluation incomplete: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 

@@ -24,7 +24,6 @@ from graph.investigation import build_investigation_graph
 from memory.checkpoint import create_checkpointer
 from simulator.scenarios import build_benchmark_evidence
 
-
 app = FastAPI(
     title="SentinelOps API",
     version="0.1.0",

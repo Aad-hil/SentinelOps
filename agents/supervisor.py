@@ -1,6 +1,5 @@
 from graph.state import InvestigationState
 
-
 INVESTIGATION_TASKS = [
     "telemetry",
     "knowledge",

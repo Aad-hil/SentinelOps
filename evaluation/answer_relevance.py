@@ -189,14 +189,16 @@ def validate_answer_capture(pack: dict) -> None:
         # selection step: the original ranked parent documents must be identical.
         document = next((v["capture"] for v in variants
                          if v["capture"]["retrieval_config"]["chunking_strategy"] == "document"), None)
-        if document is not None and capture["retrieval_config"]["chunking_strategy"] == "hierarchical":
-            if any(child["parent_contexts"] != parent["contexts"]
-                   for child, parent in zip(capture["cases"], document["cases"], strict=True)):
-                raise ValueError("Hierarchical parents differ from the document baseline")
-        if document is not None and capture["retrieval_config"]["chunking_strategy"] == "decomposed":
-            if any(child["decomposition_trace"]["baseline_contexts"] != parent["contexts"]
-                   for child, parent in zip(capture["cases"], document["cases"], strict=True)):
-                raise ValueError("Decomposition baseline differs from the document baseline")
+        if (document is not None
+            and capture["retrieval_config"]["chunking_strategy"] == "hierarchical"
+            and any(child["parent_contexts"] != parent["contexts"]
+                    for child, parent in zip(capture["cases"], document["cases"], strict=True))):
+            raise ValueError("Hierarchical parents differ from the document baseline")
+        if (document is not None
+            and capture["retrieval_config"]["chunking_strategy"] == "decomposed"
+            and any(child["decomposition_trace"]["baseline_contexts"] != parent["contexts"]
+                    for child, parent in zip(capture["cases"], document["cases"], strict=True))):
+            raise ValueError("Decomposition baseline differs from the document baseline")
         if any(case.get("labels") is not None for case in capture["cases"]):
             raise ValueError("Source capture must not include semantic labels")
         answers = variant["answers"]
@@ -366,14 +368,14 @@ def format_report(summary: dict) -> str:
             name += f" (min-score={config['adaptive_min_score']:g})"
         lines.extend([
             f"\n--- {variant['variant_id']}: {name} ---",
-            f"Mean answer relevance: {score:.2%} | target >= {TARGET:.0%} | "
-            f"{'PASS' if variant['passed'] else 'FAIL'}",
-            f"Micro relevance: {variant['micro_relevance']:.2%} "
-            f"({variant['relevant_units']}/{variant['total_units']} units)",
+            (f"Mean answer relevance: {score:.2%} | target >= {TARGET:.0%} | "
+            f"{'PASS' if variant['passed'] else 'FAIL'}"),
+            (f"Micro relevance: {variant['micro_relevance']:.2%} "
+            f"({variant['relevant_units']}/{variant['total_units']} units)"),
             f"Mean answer coverage (diagnostic): {variant['mean_answer_coverage']:.2%}",
             f"Complete answers: {variant['complete_answers']}/{summary['query_count']}",
-            f"Empty answers: {variant['empty_answers']} | unanswered: "
-            f"{variant['unanswered_questions']} | truncated: {variant['truncated_answers']}",
+            (f"Empty answers: {variant['empty_answers']} | unanswered: "
+            f"{variant['unanswered_questions']} | truncated: {variant['truncated_answers']}"),
         ])
     if summary["scope"] != "full":
         lines.append("Selected-query smoke test: not a full-dataset pass.")

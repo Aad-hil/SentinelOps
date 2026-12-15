@@ -24,7 +24,10 @@ from evaluation.context_relevance import (
     validate_pack,
 )
 from rag.query_decomposition import (
-    decompose_ollama, normalize_model_subqueries, select_sources, validate_subqueries,
+    decompose_ollama,
+    normalize_model_subqueries,
+    select_sources,
+    validate_subqueries,
 )
 
 Q = "gold-multihop-001"

@@ -94,7 +94,7 @@ def capture_tool_calls() -> Iterator[list[str]]:
         _active_calls.reset(token)
 
 
-def tracked_tool(tool: Callable[P, R]) -> Callable[P, R]:
+def tracked_tool[**P, R](tool: Callable[P, R]) -> Callable[P, R]:
     """Record an actual invocation without changing tool behavior."""
     tool_signature = signature(tool)
 

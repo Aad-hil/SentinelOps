@@ -1,7 +1,6 @@
 from recovery.models import RecoveryPlan, RecoveryStep
 from safety.models import SafetyDecision
 
-
 _RISK_ORDER = {"low": 0, "medium": 1, "high": 2}
 _MIN_RECOVERY_CONFIDENCE = 0.75
 

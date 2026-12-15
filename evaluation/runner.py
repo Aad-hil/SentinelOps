@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from statistics import mean
 from time import perf_counter
@@ -15,7 +15,6 @@ from evaluation.incident_metrics import (
 )
 from graph.investigation import build_investigation_graph
 from simulator.benchmark import build_all_benchmark_incidents
-
 
 _CASES_PATH = Path(__file__).with_name("incident_cases.json")
 

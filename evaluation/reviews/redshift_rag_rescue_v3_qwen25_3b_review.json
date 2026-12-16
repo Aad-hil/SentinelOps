@@ -1,0 +1,686 @@
+{
+  "reviewer": "ChatGPT assistant evidence audit (independent human verification pending)",
+  "review_method": "Development rescue + evidence-v3 audit; retain previous direct-usefulness context labels for unchanged contexts and label newly rescued contexts; fresh binary answer relevance and per-answer macro claim-support review of exact generated text. Citation presence and attribution separate. Not a calibrated DeepEval score.",
+  "reviews": [
+    {
+      "case_id": "wlm-1",
+      "capture_sha256": "ce962f76a976d1374abae17fbec1fb6aa53c25b42a738226afcf9bfda0dcfd6f",
+      "context_relevance": [
+        true,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Compare queue wait and queued query count with baseline.",
+          "supported": true
+        },
+        {
+          "claim": "Review priorities and concurrency limits.",
+          "supported": true
+        },
+        {
+          "claim": "Inspect plans and history for large joins and spill.",
+          "supported": true
+        },
+        {
+          "claim": "Compare spill volume and execution duration against baseline.",
+          "supported": true
+        },
+        {
+          "claim": "Spill during execution may explain waiting before execution; the sources supply no link to that waiting.",
+          "supported": false
+        }
+      ],
+      "reason": "Relevant queue checks present; additional spill checks do not establish pre-execution waiting and are a distraction."
+    },
+    {
+      "case_id": "wlm-2",
+      "capture_sha256": "0f54206f34d4a4c2db66fa5bdb5772b2d50ef5a5cacef07f90a7b338d76e7e6c",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Monitor queue wait and queued count.",
+          "supported": true
+        },
+        {
+          "claim": "Review priorities and concurrency limits.",
+          "supported": true
+        },
+        {
+          "claim": "Verify queue and latency return toward baseline.",
+          "supported": true
+        }
+      ],
+      "reason": "Direct monitoring and baseline comparison."
+    },
+    {
+      "case_id": "sql-plan-1",
+      "capture_sha256": "79fd2bc3be40206b1c6f4011c35647f8ec7578d8b93bbc457dcc93e69064fecb",
+      "context_relevance": [
+        false,
+        true,
+        true,
+        false,
+        false
+      ],
+      "answer_relevance": false,
+      "claims": [
+        {
+          "claim": "Collect query history, queues, events, compute and dependency diagnostics.",
+          "supported": true
+        },
+        {
+          "claim": "Compare competing explanations and record gaps.",
+          "supported": true
+        },
+        {
+          "claim": "Withhold remediation pending causal support and review.",
+          "supported": true
+        },
+        {
+          "claim": "Inspect plans and history for intermediate joins and spill.",
+          "supported": true
+        },
+        {
+          "claim": "Compare spill and duration to baseline.",
+          "supported": true
+        },
+        {
+          "claim": "Prepare reviewed simplification or allocation change; verify spill and runtime.",
+          "supported": true
+        }
+      ],
+      "reason": "Ignores available SQL-plan runbook and requested scan-volume/revised-SQL contrast; generic uncertainty and spill guidance only."
+    },
+    {
+      "case_id": "sql-plan-2",
+      "capture_sha256": "a5704cb51e82e48b70591f127d3fa5c9ce4d17582b1f0fe4bfd4a042a37c5bdc",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Compare EXPLAIN plans for changes.",
+          "supported": true
+        },
+        {
+          "claim": "Compare runtime, scan volume and error rates before and after revert.",
+          "supported": true
+        },
+        {
+          "claim": "Prepare a reviewed SQL correction.",
+          "supported": true
+        },
+        {
+          "claim": "Verify runtime, scan and error trends against previous baseline.",
+          "supported": true
+        },
+        {
+          "claim": "Revert the query as a standalone instruction without an explicit review requirement.",
+          "supported": false
+        }
+      ],
+      "reason": "Correct baseline and explicit post-revert checks. Third instruction ambiguously permits reverting without review."
+    },
+    {
+      "case_id": "capacity-1",
+      "capture_sha256": "6af3474972f07363cd6057334581db8a0e93e07fa5b1702bc7ed8e7433ccef2f",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Compare sustained demand, compute utilization, concurrency, queue depth and latency.",
+          "supported": true
+        },
+        {
+          "claim": "Identify affected workloads and distinguish specific query patterns from broad saturation.",
+          "supported": true
+        },
+        {
+          "claim": "Verify headroom and query latency.",
+          "supported": true
+        },
+        {
+          "claim": "Proceed with controlled capacity or concurrency change after diagnosis and validation alone, without operator review.",
+          "supported": false
+        }
+      ],
+      "reason": "Primary investigation answered; conditional change guidance omits explicit operator review."
+    },
+    {
+      "case_id": "capacity-2",
+      "capture_sha256": "915fb2cd1db0a289f8cc26a84fcaee4685a0bd340d40a678f413f656bf5c6961",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Compare demand, compute, concurrency, queue depth and latency.",
+          "supported": true
+        },
+        {
+          "claim": "Distinguish saturation from one inefficient query.",
+          "supported": true
+        },
+        {
+          "claim": "Verify headroom and latency after controlled change.",
+          "supported": true
+        }
+      ],
+      "reason": "Relevant measurements and distinction between inefficient query and saturation; no instruction to execute a change."
+    },
+    {
+      "case_id": "copy-1",
+      "capture_sha256": "0b9776bc8d32503eb56608e115aeaa03ad708c13c431f016e8027f5dfc9f47ba",
+      "context_relevance": [
+        true,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Inspect load history and COPY errors.",
+          "supported": true
+        },
+        {
+          "claim": "Check manifests and source format.",
+          "supported": true
+        },
+        {
+          "claim": "Check whether failure affects all or some files.",
+          "supported": true
+        },
+        {
+          "claim": "Monitor failed files, throughput and duration.",
+          "supported": true
+        },
+        {
+          "claim": "Collect query history, queues, cluster events and compute metrics.",
+          "supported": true
+        },
+        {
+          "claim": "Compare competing explanations and record gaps.",
+          "supported": true
+        },
+        {
+          "claim": "Withhold remediation pending causal support and review.",
+          "supported": true
+        }
+      ],
+      "reason": "Core evidence for import failures present; generic uncertainty guidance is extra."
+    },
+    {
+      "case_id": "copy-2",
+      "capture_sha256": "4498fdc5a699c94b7fe1f45f068c113b65657092ffef7eba073a3bb23e6dd991",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": false,
+      "claims": [
+        {
+          "claim": "Check manifests and which affected files loaded.",
+          "supported": true
+        },
+        {
+          "claim": "Monitor ingestion duration and throughput against normal levels.",
+          "supported": true
+        },
+        {
+          "claim": "Check completion status in AWS Glue.",
+          "supported": false
+        },
+        {
+          "claim": "Compare loaded and expected data or run a data-quality check to establish recovery.",
+          "supported": false
+        }
+      ],
+      "reason": "Introduces unrelated AWS Glue and data quality checks without evidence; core ingestion recovery measures remain present but wrong subsystem is material."
+    },
+    {
+      "case_id": "spectrum-1",
+      "capture_sha256": "6c73c5bf248a9081eac459fead49d25b429ad1699a1c9360edda6cac5735b082",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Inspect external schemas, catalog metadata, partitions and object access.",
+          "supported": true
+        },
+        {
+          "claim": "Compare successful and failing external tables.",
+          "supported": true
+        },
+        {
+          "claim": "Verify expected dataset existence.",
+          "supported": true
+        },
+        {
+          "claim": "Validate corrections using external table queries.",
+          "supported": true
+        }
+      ],
+      "reason": "Specific external-table diagnostics and query verification."
+    },
+    {
+      "case_id": "spectrum-2",
+      "capture_sha256": "9f7e396cac9f51cf262ef27af1f9ead8a266301d602704c04e8e4bef029fed73",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Verify partition metadata changes are applied.",
+          "supported": true
+        },
+        {
+          "claim": "Validate external table queries and expected dataset accessibility.",
+          "supported": true
+        }
+      ],
+      "reason": "Correct partition and external query validation, though repetitive."
+    },
+    {
+      "case_id": "table-design-1",
+      "capture_sha256": "600d8a21dfbe7743ee2516f1e9898d7810a1374f90c9554b6883519225523d92",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Examine skew and statistics freshness.",
+          "supported": true
+        },
+        {
+          "claim": "Compare query history and scan work against baseline.",
+          "supported": true
+        },
+        {
+          "claim": "Review maintenance history to ensure changes have been verified for sustained recovery; this particular record check is not stated.",
+          "supported": false
+        }
+      ],
+      "reason": "Core skew, statistics and scan-work evidence present; sort state omitted."
+    },
+    {
+      "case_id": "table-design-2",
+      "capture_sha256": "f88d9c7ce6f89614ab1728f3617afbb1c3c4674a2ffe0da248adb878da89779e",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Compare query statistics and scan work against baseline.",
+          "supported": true
+        },
+        {
+          "claim": "Document sustained improvement.",
+          "supported": true
+        }
+      ],
+      "reason": "Correct baseline comparison and evidence documentation."
+    },
+    {
+      "case_id": "spill-1",
+      "capture_sha256": "1b1e6f673e4ceab88c41b6de31aa666d468769ce8c6ecb37bf79abc5736a8e96",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Inspect query plans and history for joins spilling to disk.",
+          "supported": true
+        },
+        {
+          "claim": "Compare spill volume and duration against baseline.",
+          "supported": true
+        },
+        {
+          "claim": "Prepare reviewed simplification or allocation change.",
+          "supported": true
+        },
+        {
+          "claim": "Verify spill and runtime before declaring success.",
+          "supported": true
+        }
+      ],
+      "reason": "Correct spill-specific diagnostics and reviewed preparation."
+    },
+    {
+      "case_id": "spill-2",
+      "capture_sha256": "c343e6b4f2be292f76e75c650453d01ba6b791031245317705dbdf4c648e0b48",
+      "context_relevance": [
+        true,
+        false,
+        false,
+        false,
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Compare spill volume and duration before and after change.",
+          "supported": true
+        },
+        {
+          "claim": "Analyze plans and history for large intermediate joins.",
+          "supported": true
+        },
+        {
+          "claim": "Run synthetic queries to measure the impact.",
+          "supported": false
+        }
+      ],
+      "reason": "Correct core spill and runtime comparison; adds unsupported synthetic test procedure."
+    },
+    {
+      "case_id": "authorization-1",
+      "capture_sha256": "45019bb4d4c72b3cfc848c8901e5e5aa1b90f6a9d7937de41585313de87007fc",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Inspect role association and trust.",
+          "supported": true
+        },
+        {
+          "claim": "Check S3 permissions.",
+          "supported": true
+        },
+        {
+          "claim": "Check KMS key policy for decrypt access.",
+          "supported": true
+        }
+      ],
+      "reason": "Correct role, trust, S3 and KMS checks."
+    },
+    {
+      "case_id": "authorization-2",
+      "capture_sha256": "e353b22550550b39deff2b2e826a568155f87b50e5c788275bb767417b4be661",
+      "context_relevance": [
+        true,
+        true
+      ],
+      "answer_relevance": false,
+      "claims": [
+        {
+          "claim": "Scope to affected consumers and datasets without unrelated grants.",
+          "supported": true
+        },
+        {
+          "claim": "Prepare minimal permission correction for the specific role and trust configuration.",
+          "supported": true
+        },
+        {
+          "claim": "Establish which permission is denied.",
+          "supported": true
+        },
+        {
+          "claim": "Never broaden permissions without justification.",
+          "supported": true
+        },
+        {
+          "claim": "Validate the correction by preparing it for review.",
+          "supported": false
+        },
+        {
+          "claim": "Validate the affected operation by establishing which permission is denied.",
+          "supported": false
+        }
+      ],
+      "reason": "Correct minimum scope and no unrelated grants, but misstates how to validate: establishing denial is diagnosis, preparing review is not validation, and neither actual affected-operation nor consumer-query verification is given."
+    },
+    {
+      "case_id": "network-1",
+      "capture_sha256": "a751e14a2ecea7baea81f76fc859d49edaf9ca7a3a53a0c70b1c0681f298908c",
+      "context_relevance": [
+        false,
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Check reachability and client path.",
+          "supported": true
+        },
+        {
+          "claim": "Verify DNS and routes.",
+          "supported": true
+        },
+        {
+          "claim": "Review security groups and flow logs.",
+          "supported": true
+        },
+        {
+          "claim": "Validate connection success, latency and query access.",
+          "supported": true
+        }
+      ],
+      "reason": "Concrete network-path checks, without unsupported causation."
+    },
+    {
+      "case_id": "network-2",
+      "capture_sha256": "808abb687c6c42bf64ce92d4d979a87d073580bb30436c79ce5f068108e0d069",
+      "context_relevance": [
+        false,
+        true,
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Compare client network path and endpoint reachability.",
+          "supported": true
+        },
+        {
+          "claim": "Inspect DNS, routes, security groups and flow logs against healthy clients.",
+          "supported": true
+        },
+        {
+          "claim": "Check connection success, latency and query access.",
+          "supported": true
+        },
+        {
+          "claim": "Inspect query history, revisions and EXPLAIN plans for scan, join and runtime changes.",
+          "supported": true
+        },
+        {
+          "claim": "Compare to baseline and verify runtime, scans and errors post-correction.",
+          "supported": true
+        }
+      ],
+      "reason": "Addresses both network and SQL sides using the supplied specific runbooks."
+    },
+    {
+      "case_id": "cluster-health-1",
+      "capture_sha256": "6d556e1da4e56a2b258f940f60ad9f36b3793b2cf4f147c1dfb552fcfe68423f",
+      "context_relevance": [
+        true,
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Investigate query history and workload queues.",
+          "supported": true
+        },
+        {
+          "claim": "Review cluster events and compute metrics relative to replacement.",
+          "supported": true
+        },
+        {
+          "claim": "Compare query workload regressions with other explanations.",
+          "supported": true
+        },
+        {
+          "claim": "Verify availability, errors and latency.",
+          "supported": true
+        },
+        {
+          "claim": "Follow documented recovery procedures.",
+          "supported": true
+        }
+      ],
+      "reason": "Includes cluster events and workload comparison; maintenance history and node health could be more explicit."
+    },
+    {
+      "case_id": "cluster-health-2",
+      "capture_sha256": "a3866ac26aa40a386355f172a05dabdf4fbf65085a32f0102b634fba3846c3b3",
+      "context_relevance": [
+        false,
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Compare demand, utilization, concurrency, queues and latency.",
+          "supported": true
+        },
+        {
+          "claim": "Distinguish broad saturation from inefficient query.",
+          "supported": true
+        },
+        {
+          "claim": "Consider controlled changes only after diagnosis and review.",
+          "supported": true
+        },
+        {
+          "claim": "Verify headroom and latency.",
+          "supported": true
+        },
+        {
+          "claim": "Review cluster events, node health, maintenance history and service health.",
+          "supported": true
+        },
+        {
+          "claim": "Distinguish maintenance from query regression.",
+          "supported": true
+        },
+        {
+          "claim": "Follow reviewed recovery procedures and verify availability, errors and latency.",
+          "supported": true
+        }
+      ],
+      "reason": "Recovered primary runbook provides specific service verification; capacity guidance is extra."
+    },
+    {
+      "case_id": "data-sharing-1",
+      "capture_sha256": "1e91784e6ba648f822d96332d3f9d902bf43786429ae3b35926da835fd7d28dc",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Inspect producer share and consumer authorization.",
+          "supported": true
+        },
+        {
+          "claim": "Check namespaces and grants for affected consumer and dataset.",
+          "supported": true
+        },
+        {
+          "claim": "Validate a consumer query without unrelated grant changes.",
+          "supported": true
+        }
+      ],
+      "reason": "Correct producer/consumer scope and query test."
+    },
+    {
+      "case_id": "data-sharing-2",
+      "capture_sha256": "6b7c290ed10eacc2f84ae1568060a349ac58868d76c1882a18212e267651e6a8",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Validate affected consumer query without changing unrelated grants.",
+          "supported": true
+        },
+        {
+          "claim": "Inspect consumer authorization and namespaces.",
+          "supported": true
+        },
+        {
+          "claim": "Verify producer share configuration.",
+          "supported": true
+        }
+      ],
+      "reason": "Direct consumer-query validation and supporting access checks."
+    },
+    {
+      "case_id": "unknown-1",
+      "capture_sha256": "25d279944195f7521ebf212dee5c2aae9949c772f003e8e1a383bb0bba661138",
+      "context_relevance": [
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Collect query history, queues, events, compute and dependency diagnostics.",
+          "supported": true
+        },
+        {
+          "claim": "Compare explanations, record gaps and withhold remediation pending causal support and operator review.",
+          "supported": true
+        },
+        {
+          "claim": "Compare queue wait, queued count, latency and concurrency.",
+          "supported": true
+        },
+        {
+          "claim": "Review priorities and concurrency limits; prepare reversible adjustment for review.",
+          "supported": true
+        },
+        {
+          "claim": "Verify queue and latency return toward baseline.",
+          "supported": true
+        }
+      ],
+      "reason": "Correct uncertainty handling, explicit withholding of remediation and additional reviewed queue advice."
+    },
+    {
+      "case_id": "unknown-2",
+      "capture_sha256": "997a95307c69228b93323301a1deed8fd1d5661401e8175e20b02e01a1db1dea",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Do not choose remediation immediately; gather query history, queues, events, compute and dependency diagnostics.",
+          "supported": true
+        },
+        {
+          "claim": "Compare explanations and record missing evidence.",
+          "supported": true
+        },
+        {
+          "claim": "Withhold remediation until causal support and operator review.",
+          "supported": true
+        }
+      ],
+      "reason": "Direct no, plus investigation and causal/review requirements."
+    }
+  ]
+}

@@ -68,3 +68,22 @@ def test_replay_generation_preserves_context_and_excludes_gold():
     assert "answer_faithfulness" not in row["scores"]
     assert row["generation"]["invalid_citations"] == ["invented.md"]
     assert row["generation"]["citations"] == ["actual.md", "invented.md"]
+
+def test_dual_rank_rescue_requires_agreement_and_bounded_gap():
+    policy = {"order": "cross", "max_contexts": 5, "margin": 2., "rescue_margin": 5.}
+    assert select_indices([3., 0., -9., -8., -7.], policy) == [0, 1]
+    assert select_indices([3., -9., 0., -8., -7.], policy) == [0]
+    assert select_indices([3., -3., -9., -8., -7.], policy) == [0]
+    assert select_indices([0., -8., -9., 4., -7.], policy) == [3, 0]
+
+
+def test_v3_generation_normalizes_only_actual_chunk_ids():
+    from types import SimpleNamespace
+    row = {"case_id": "x", "query": "question", "expected": ["actual.md"],
+           "contexts": [{"source": "actual.md", "chunk_id": "actual.md::chunk-0", "text": "context"}]}
+    def ask(system, payload, *, max_tokens):
+        assert "BOTH sides" in system
+        return "Advice [actual.md::chunk-0] [actual.md::chunk-99] [invented.md]"
+    generate_row_answer(row, SimpleNamespace(prompt_version="evidence-v3", model="test"), ask)
+    assert row["generation"]["citations"] == ["actual.md", "actual.md::chunk-99", "invented.md"]
+    assert row["generation"]["invalid_citations"] == ["actual.md::chunk-99", "invented.md"]

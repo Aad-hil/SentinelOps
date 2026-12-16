@@ -51,6 +51,14 @@ def select_indices(cross_scores, policy):
             raise ValueError("Margin requires nonnegative cross-score gap")
         best = float(cross_scores[cross[0]])
         ranked = [i for i in ranked if best - float(cross_scores[i]) <= margin]
+    # Optional development experiment: rescue only candidates supported by both rankings.
+    rescue = policy.get("rescue_margin")
+    if rescue is not None:
+        if margin is None or not math.isfinite(rescue) or rescue < margin:
+            raise ValueError("Rescue requires a finite gap at least as large as the cross margin")
+        agreed = {i for i in cross[:2] if i in dense[:2]
+                  and best - float(cross_scores[i]) <= rescue}
+        ranked = [i for i in cross if i in ranked or i in agreed]
     k = policy["max_contexts"]
     if type(k) is not int or not 1 <= k <= 5:
         raise ValueError("max_contexts must be between 1 and 5")

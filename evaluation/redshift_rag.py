@@ -169,9 +169,21 @@ EVIDENCE_PROMPT = """You are a Redshift incident investigation assistant. Answer
 """
 
 
+FOCUSED_PROMPT = EVIDENCE_PROMPT + """
+Before answering, identify whether the question asks to compare two explanations, verify
+recovery, or decide under uncertainty. For comparisons, explicitly address BOTH sides using
+their respective evidence. For recovery, prioritize the specific subsystem's verification
+measurements. When the initiating change or cause is unconfirmed, compare competing
+explanations, record missing evidence, and withhold correction until causal support and
+operator review. Never reverse the review-before-change sequence. If the specific subsystem
+is absent, state the gap rather than treating a different subsystem as the answer.
+Citations must use the supplied source path on each bullet.
+"""
+
+
 def generation_request(query, contexts, prompt_version):
     """Only question and actual retrieved text enter generation; no labels or review scores."""
-    prompt = {"legacy": LEGACY_PROMPT, "evidence-v2": EVIDENCE_PROMPT}[prompt_version]
+    prompt = {"legacy": LEGACY_PROMPT, "evidence-v2": EVIDENCE_PROMPT, "evidence-v3": FOCUSED_PROMPT}[prompt_version]
     return prompt, json.dumps({"question": query, "contexts": [
         {k: c[k] for k in ("source", "chunk_id", "text")} for c in contexts
     ]})
@@ -192,12 +204,14 @@ def generate_row_answer(row, args, ask):
         raise RuntimeError(f"Local answer generation failed for {row['case_id']}")
     row["answer"] = answer
     row["scores"] = capture_scores(row)
-    citations = list(dict.fromkeys(re.findall(r"\[([^\[\]\n]+\.md)\]", answer)))
+    tokens = list(dict.fromkeys(re.findall(r"\[([^\[\]\n]+\.md(?:::[^\[\]\n]+)?)\]", answer)))
     allowed = {c["source"] for c in row["contexts"]}
+    by_chunk = {c["chunk_id"]: c["source"] for c in row["contexts"]}
+    citations = list(dict.fromkeys(by_chunk.get(x, x) for x in tokens))
     row["generation"] = {"provider": "ollama", "model": args.model, "prompt_version": args.prompt_version,
                          "max_tokens": min(350, int(os.getenv("SENTINELOPS_LLM_MAX_TOKENS", "900"))),
                          "context_window": int(os.getenv("SENTINELOPS_LLM_CONTEXT", "1536")),
-                         "citations": citations, "invalid_citations": [x for x in citations if x not in allowed]}
+                         "citation_tokens": tokens, "citations": citations, "invalid_citations": [x for x in citations if x not in allowed]}
 
 
 def load_capture(path, gold):
@@ -233,9 +247,10 @@ def main():
     ranking.add_argument("--baseline", action="store_true", help="Use dense retrieval without filtering unless --context-margin is supplied")
     ranking.add_argument("--rerank", action="store_true", help="Legacy full-candidate cross-encoder ranking")
     parser.add_argument("--context-margin", type=float, help="Keep baseline top-five candidates within this cross-encoder score gap from the best")
+    parser.add_argument("--context-rescue-margin", type=float, help="Optional wider gap only for candidates in both dense top-two and cross top-two")
     parser.add_argument("--generate-answers", action="store_true", help="Use local Ollama via existing LLM provider")
     parser.add_argument("--regenerate-from", type=Path, help="Reuse exact captured contexts; no retrieval or embeddings")
-    parser.add_argument("--prompt-version", choices=("legacy", "evidence-v2"), default="evidence-v2")
+    parser.add_argument("--prompt-version", choices=("legacy", "evidence-v2", "evidence-v3"), default="evidence-v2")
     parser.add_argument("--model", default="qwen2.5:7b")
     parser.add_argument("--capture", type=Path, help="Capture path; adaptive default uses a distinct capture")
     parser.add_argument("--score-capture", action="store_true", help="Rescore stored capture without running inference or applying semantic labels")
@@ -244,11 +259,11 @@ def main():
     args = parser.parse_args()
     replay = bool(args.review or args.score_capture)
     regenerate = args.regenerate_from is not None
-    if regenerate and (replay or args.baseline or args.rerank or args.context_margin is not None):
+    if regenerate and (replay or args.baseline or args.rerank or args.context_margin is not None or args.context_rescue_margin is not None):
         parser.error("Regeneration preserves the capture policy; omit review and ranking flags")
     if args.review and args.score_capture:
         parser.error("Choose --review or --score-capture, not both")
-    if replay and (args.generate_answers or args.baseline or args.rerank or args.context_margin is not None):
+    if replay and (args.generate_answers or args.baseline or args.rerank or args.context_margin is not None or args.context_rescue_margin is not None):
         parser.error("Replay uses the policy stored in the capture; omit generation and ranking flags")
     if not replay and not regenerate and not args.baseline and not args.rerank:
         args.baseline = True
@@ -264,6 +279,11 @@ def main():
             parser.error("--context-margin requires --baseline and a finite nonnegative margin")
         if args.review:
             parser.error("Review uses the policy stored in the capture; omit --context-margin")
+    if args.context_rescue_margin is not None:
+        import math
+        if (not args.baseline or args.context_margin is None
+                or not math.isfinite(args.context_rescue_margin) or args.context_rescue_margin < args.context_margin):
+            parser.error("--context-rescue-margin requires adaptive filtering and a finite gap >= --context-margin")
     gold = json.loads(GOLD.read_text(encoding="utf-8"))
     if replay:
         rows = load_capture(args.capture, gold)
@@ -324,6 +344,8 @@ def main():
             if len(selected_scores) != len(contexts):
                 raise ValueError("One cross-encoder score required per context")
             policy = {"order": "cross", "max_contexts": 5, "margin": args.context_margin}
+            if args.context_rescue_margin is not None:
+                policy["rescue_margin"] = args.context_rescue_margin
             indices = select_indices(selected_scores, policy)
             contexts = [contexts[i] for i in indices]
         row = {"case_id": case["id"], "query": query, "expected": case["relevant_sources"],

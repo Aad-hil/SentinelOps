@@ -237,3 +237,18 @@ python -m evaluation.redshift_rag --regenerate-from evaluation_reports/redshift_
 This generates fresh answers and review hashes. It does not carry forward old
 semantic verdicts. Citation metadata tracks references to sources not in the
 retained context; citation presence alone does not prove faithfulness.
+
+### Development experiment: dual-ranking rescue and focused generation
+
+This opt-in context policy keeps the normal cross-encoder gap of 2.0 and
+rescues candidates appearing in both dense top-two and cross-encoder top-two
+within a wider gap of 5.0. The gap was chosen after inspecting the development
+failures, not on an independent holdout. The evidence-v3 prompt also emphasizes
+comparative questions and review-before-remediation language. Defaults are unchanged;
+this combined experiment is not an isolated prompt comparison.
+
+~~~powershell
+python -m evaluation.redshift_rag --baseline --context-margin 2 --context-rescue-margin 5 --generate-answers --model qwen2.5:3b --prompt-version evidence-v3 --capture evaluation_reports/redshift_rag_rescue_v3_capture.json --export evaluation_reports/redshift_rag_rescue_v3_results.json
+~~~
+
+The new capture needs its own semantic review; prior review hashes cannot be reused.

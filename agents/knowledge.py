@@ -6,10 +6,20 @@ from tools.knowledge import search_knowledge
 
 
 _RUNBOOK_HINTS = {
-    "database": ("runbooks/database-high-cpu.md", "runbooks/database-query-latency.md"),
-    "query": ("runbooks/database-query-latency.md",),
-    "deploy": ("runbooks/deployment-validation.md", "runbooks/deployment-rollback.md"),
-    "rollback": ("runbooks/deployment-rollback.md",),
+    "wlm": ("runbooks/wlm.md",),
+    "queue": ("runbooks/wlm.md",),
+    "query plan": ("runbooks/sql-plan.md",),
+    "query-plan": ("runbooks/sql-plan.md",),
+    "capacity": ("runbooks/capacity.md",),
+    "copy": ("runbooks/copy.md",),
+    "spectrum": ("runbooks/spectrum.md",),
+    "statistics": ("runbooks/table-design.md",),
+    "spill": ("runbooks/spill.md",),
+    "authorization": ("runbooks/authorization.md",),
+    "connectivity": ("runbooks/network.md",),
+    "maintenance": ("runbooks/cluster-health.md",),
+    "shared dataset": ("runbooks/data-sharing.md",),
+    "unclassified": ("runbooks/unknown.md",),
 }
 
 
@@ -35,6 +45,7 @@ def run_knowledge_agent(
                 observation=result.content,
                 relevance=max(0.0, min(1.0, result.score)),
                 agent="knowledge",
+                retrieval_provenance=result.metadata.get("retrieval_provenance"),
             ))
         knowledge_confidence = 0.7 if results else 0.3
     else:
@@ -65,6 +76,13 @@ def run_knowledge_agent(
     )
     if historical:
         summary += ". Historical incidents: " + "; ".join(historical_context)
+
+    if results_provenance := next((item.retrieval_provenance for item in items
+                                  if item.retrieval_provenance), None):
+        summary += (f". Adaptive RAG retained {results_provenance['retained_count']} of "
+                    f"{results_provenance['candidate_count']} candidate runbooks.")
+    elif retriever is None:
+        summary += ". Keyword references only; no vector retrieval."
 
     finding = AgentFinding(
         agent="knowledge",

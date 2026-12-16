@@ -81,3 +81,29 @@ def test_rs006_low_risk_still_requires_approval(api):
     assert result.approval_required is True
     assert result.approval_status == "pending"
     assert any(item.evidence_type == "recovery" for item in result.evidence)
+
+
+def test_runtime_rag_provenance_survives_checkpoint(api, monkeypatch):
+    from rag.redshift_runtime import AdaptiveRedshiftRetriever
+    from rag.retrieval import RetrievalResult
+
+    class Dense:
+        def retrieve(self, query, *, top_k):
+            return [RetrievalResult("General WLM guidance", "runbooks/wlm.md",
+                                    "runbook", "wlm-1", .9, {})]
+
+    class Cross:
+        def predict(self, pairs):
+            return [3.0]
+
+    monkeypatch.setattr(api, "_get_knowledge_retriever",
+                        lambda: AdaptiveRedshiftRetriever(Dense(), Cross()))
+    result = api.investigate(api.InvestigationRequest(incident_id="RS-001"))
+    evidence = [e for e in result.evidence if e.evidence_type == "knowledge"]
+    assert len(evidence) == 1
+    assert evidence[0].retrieval_provenance["policy"] == "redshift-adaptive-v1"
+    persisted = api.get_incident("RS-001")
+    assert any(e.retrieval_provenance == evidence[0].retrieval_provenance
+               for e in persisted.evidence)
+    assert result.approval_required is True
+    assert result.safety_decision is not None

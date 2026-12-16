@@ -1,5 +1,6 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -12,6 +13,7 @@ class EvidenceItem:
     timestamp: datetime | None = None
     relevance: float = 0.0
     agent: str = ""
+    retrieval_provenance: dict[str, Any] | None = field(default=None, hash=False)
 
     def __post_init__(self) -> None:
         if not self.source.strip():

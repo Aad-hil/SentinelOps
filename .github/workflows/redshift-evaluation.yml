@@ -1,0 +1,36 @@
+name: Redshift contracts
+
+on:
+  push:
+    branches: ["fix/accurate-incident-memory", "feat/redshift-evaluation-dashboard"]
+  pull_request:
+    branches: ["fix/accurate-incident-memory"]
+
+permissions:
+  contents: read
+
+jobs:
+  redshift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SENTINELOPS_CHECKPOINT_BACKEND: memory
+      SENTINELOPS_LLM_ENABLED: "false"
+      SENTINELOPS_RAG_ENABLED: "false"
+      LANGSMITH_TRACING: "false"
+      LANGCHAIN_TRACING_V2: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: python -m pip install -e . pytest
+      - run: python -m pytest
+      - run: python -m evaluation.redshift_suite
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: redshift-agent-report
+          path: evaluation_reports/redshift_agent_results.json
+          if-no-files-found: ignore

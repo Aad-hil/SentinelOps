@@ -1,0 +1,619 @@
+{
+  "reviewer": "ChatGPT assistant evidence audit (independent human verification pending)",
+  "review_method": "Held-out question benchmark, assistant-authored on same synthetic corpus. Review each captured context for direct usefulness and each answer against predeclared evidence criteria using binary material completeness/relevance and per-answer macro claim support. Do not equate valid citations with grounded claims. No automatic judge or independently authored holdout.",
+  "reviews": [
+    {
+      "case_id": "holdout-01",
+      "capture_sha256": "95211fc3072a0a2401a5e3167955dacb44819edd0d481aab268502c974c34c3f",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Compare queue wait and execution time.",
+          "supported": true
+        },
+        {
+          "claim": "Use latency and queue metrics to identify extended waiting.",
+          "supported": true
+        },
+        {
+          "claim": "Verify queue and latency return toward baseline.",
+          "supported": true
+        }
+      ],
+      "reason": "Direct queue versus execution comparison; queued-count/concurrency could be more explicit but the essential distinction is answered."
+    },
+    {
+      "case_id": "holdout-02",
+      "capture_sha256": "d7e4b6b485c0fa289becc0bb578e79d550365a9af0b7a3f428a808781899ab14",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": false,
+      "claims": [
+        {
+          "claim": "Examine queue wait and queued query count.",
+          "supported": true
+        },
+        {
+          "claim": "Review latency and concurrency by workload.",
+          "supported": true
+        },
+        {
+          "claim": "Prepare reversible queue adjustment for operator review.",
+          "supported": true
+        },
+        {
+          "claim": "Verify queue and latency return to baseline before making any changes; the runbook describes baseline verification after the adjustment.",
+          "supported": false
+        }
+      ],
+      "reason": "Queue metrics and reversible reviewed adjustment are given, but the question explicitly asks what to examine before raising priority; workload priorities and concurrency limits omitted. Baseline recovery is incorrectly imposed before change."
+    },
+    {
+      "case_id": "holdout-03",
+      "capture_sha256": "d90b4350582bce28efabb1a51f6dafd4c5863df9fbe2370c2a36d45fbff06804",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Compare revised and prior SQL via EXPLAIN, inspecting joins and scan volume.",
+          "supported": true
+        },
+        {
+          "claim": "Compare CPU before and after revision.",
+          "supported": true
+        },
+        {
+          "claim": "Compare runtime and error trends against baseline.",
+          "supported": true
+        }
+      ],
+      "reason": "Specific plan regression comparison, including joins, scans, CPU and runtime."
+    },
+    {
+      "case_id": "holdout-04",
+      "capture_sha256": "cad3a43760cd1ebf530df37cf7680195ececdb91a791fa0068cf1468704523f9",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Compare query history and SQL revision history.",
+          "supported": true
+        },
+        {
+          "claim": "Record previous runtime, scans and errors.",
+          "supported": true
+        },
+        {
+          "claim": "Prepare a reviewed SQL correction or revert for baseline verification.",
+          "supported": true
+        },
+        {
+          "claim": "Revert the change as a standalone instruction without explicitly requiring review.",
+          "supported": false
+        }
+      ],
+      "reason": "Addresses both reviewed change and baseline measures; wording could make review of a revert explicit."
+    },
+    {
+      "case_id": "holdout-05",
+      "capture_sha256": "d0189013554545eb2eacc0f66d28d3888e2d2f01644703b906f8290c8094f334",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Compare sustained demand, utilization, concurrency, queues and latency.",
+          "supported": true
+        },
+        {
+          "claim": "Assess expensive statement against the broader workloads to distinguish saturation.",
+          "supported": true
+        }
+      ],
+      "reason": "Direct cross-workload saturation versus single-statement investigation."
+    },
+    {
+      "case_id": "holdout-06",
+      "capture_sha256": "77ecdb94252d583b0a83e0159a961af1600a1f320e3ec752d5e493722a9cd3bc",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": false,
+      "claims": [
+        {
+          "claim": "Compare demand, utilization, concurrency, queue depth and latency before change.",
+          "supported": true
+        },
+        {
+          "claim": "Distinguish saturation from one inefficient query.",
+          "supported": true
+        },
+        {
+          "claim": "Verify headroom and query latency.",
+          "supported": true
+        }
+      ],
+      "reason": "Correct headroom and latency; diagnosis is described but required operator review before controlled change is absent."
+    },
+    {
+      "case_id": "holdout-07",
+      "capture_sha256": "a006113aec4ced66c56701e85d6f1dea978a7a75b191c7b0aeb0b28172e6761d",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Inspect load history and COPY errors.",
+          "supported": true
+        },
+        {
+          "claim": "Check manifest and affected files.",
+          "supported": true
+        },
+        {
+          "claim": "Check source file format and object availability.",
+          "supported": true
+        },
+        {
+          "claim": "Use affected file/manifest comparison to verify scope.",
+          "supported": true
+        }
+      ],
+      "reason": "Specific COPY records and scope checks."
+    },
+    {
+      "case_id": "holdout-08",
+      "capture_sha256": "0218c2258cb2b9e571d80a08a0a34d854f2591c8e515ddfebadfd4f9339e32d2",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Residual failed files mean faster completion alone does not establish recovery.",
+          "supported": true
+        },
+        {
+          "claim": "Monitor failed files, throughput and duration.",
+          "supported": true
+        },
+        {
+          "claim": "Inspect load history, COPY errors, manifests, format and object availability.",
+          "supported": true
+        },
+        {
+          "claim": "Check all versus subset failures.",
+          "supported": true
+        },
+        {
+          "claim": "Prepare reviewed configuration or file correction.",
+          "supported": true
+        }
+      ],
+      "reason": "Explicitly treats residual failures as incomplete recovery and lists all recovery metrics."
+    },
+    {
+      "case_id": "holdout-09",
+      "capture_sha256": "9c694df81de81a0a130cb923554b7b56c97fe196f4e46fb907539787884955cd",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": false,
+      "claims": [
+        {
+          "claim": "Verify expected external dataset exists using external query.",
+          "supported": true
+        },
+        {
+          "claim": "Inspect catalog metadata.",
+          "supported": true
+        },
+        {
+          "claim": "Check storage location/accessibility.",
+          "supported": true
+        },
+        {
+          "claim": "Use working external table as comparison.",
+          "supported": true
+        },
+        {
+          "claim": "Verify completeness of the missing dataset via a query; no completeness measurement is specified by this runbook.",
+          "supported": false
+        }
+      ],
+      "reason": "Missing external schema definitions and partitions, central metadata checks; catalog, object access and comparison are useful."
+    },
+    {
+      "case_id": "holdout-10",
+      "capture_sha256": "d7be448699bd6728e92de7d9386bef47bda7590a1582082bc7205d5b5e0fdccd",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Verify expected dataset exists.",
+          "supported": true
+        },
+        {
+          "claim": "Validate reviewed catalog/partition/access corrections via external table queries.",
+          "supported": true
+        }
+      ],
+      "reason": "Correct external-query validation and dataset check."
+    },
+    {
+      "case_id": "holdout-11",
+      "capture_sha256": "5d1de74ddfb554d2244281116c04fb47088275209529f5135fcd02deb00a22f4",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Inspect uneven distribution, sort state and statistics freshness.",
+          "supported": true
+        },
+        {
+          "claim": "Compare query history and scan work against baseline.",
+          "supported": true
+        },
+        {
+          "claim": "Document evidence regarding independently occurring maintenance/design changes.",
+          "supported": true
+        }
+      ],
+      "reason": "Correct all three physical-layout/optimizer indicators plus scan comparison; review requirement could be more explicit if proposing a change."
+    },
+    {
+      "case_id": "holdout-12",
+      "capture_sha256": "252304d6d6aff8807d9247fe8acf3eb927320d7604e94b7854cd1eb47cc33454",
+      "context_relevance": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "answer_relevance": false,
+      "claims": [
+        {
+          "claim": "Review cluster events and node health.",
+          "supported": true
+        },
+        {
+          "claim": "Verify availability, errors and latency using documented recovery procedures.",
+          "supported": true
+        },
+        {
+          "claim": "Do not schedule immediate maintenance.",
+          "supported": true
+        },
+        {
+          "claim": "Review service health and cluster events.",
+          "supported": true
+        }
+      ],
+      "reason": "Uses cluster-maintenance context for an unrelated completed maintenance job; misses primary table-design read-only sustained recovery and scan/query-history verification. No immediate maintenance is correct."
+    },
+    {
+      "case_id": "holdout-13",
+      "capture_sha256": "11f369a0a54e801e62aa10a5580271b67d61b08d4906be6a1866ab4fc293c175",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Inspect plans and history for large intermediate joins.",
+          "supported": true
+        },
+        {
+          "claim": "Measure spill volume during execution.",
+          "supported": true
+        },
+        {
+          "claim": "Compare spill and duration with baseline.",
+          "supported": true
+        },
+        {
+          "claim": "Try reducing spill by query simplification or changing workload allocation without specifying the required review first.",
+          "supported": false
+        }
+      ],
+      "reason": "Correct spill evidence and duration comparison; the last suggestion is not explicitly review-gated."
+    },
+    {
+      "case_id": "holdout-14",
+      "capture_sha256": "df9027aeb4056c0ea6304830977056ddd9309f68cc6554ff17e667606e911c54",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Consider query simplification or workload-allocation alternative.",
+          "supported": true
+        },
+        {
+          "claim": "Compare spill volume and execution duration before/after against baseline.",
+          "supported": true
+        },
+        {
+          "claim": "Verify spill and runtime.",
+          "supported": true
+        },
+        {
+          "claim": "Verify resource utilization as an additional success criterion; the spill runbook does not specify it.",
+          "supported": false
+        }
+      ],
+      "reason": "Correct alternative and both critical measures; general resource utilization is an extra unsupported measure."
+    },
+    {
+      "case_id": "holdout-15",
+      "capture_sha256": "28b598cf195868a559ae4a86d5b91ff4cffe2fb4d8dff0694b895d4a8b00b0c1",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Check IAM role association and S3/KMS permissions.",
+          "supported": true
+        },
+        {
+          "claim": "Inspect trust relationship.",
+          "supported": true
+        },
+        {
+          "claim": "Check S3 bucket/object access permissions.",
+          "supported": true
+        },
+        {
+          "claim": "Check KMS key policy for decryption.",
+          "supported": true
+        },
+        {
+          "claim": "A role assumes policies through its trust relationship; the runbook only directs checking trust configuration.",
+          "supported": false
+        }
+      ],
+      "reason": "Relevant IAM association, trust, S3 and KMS checks. Trust wording is technically imprecise."
+    },
+    {
+      "case_id": "holdout-16",
+      "capture_sha256": "7b2be0d31ab81ed529825ebf9540460ae053478a050e314436d333f5f2babe7f",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": false,
+      "claims": [
+        {
+          "claim": "Prepare narrower grant covering only necessary permissions.",
+          "supported": true
+        },
+        {
+          "claim": "Validate the affected operation after correction.",
+          "supported": true
+        },
+        {
+          "claim": "Determine the exact denied operation using the correction rather than establish the denial first.",
+          "supported": false
+        },
+        {
+          "claim": "Execute a verification query as the universal validation method; source specifies validating the affected operation.",
+          "supported": false
+        }
+      ],
+      "reason": "Correct minimal grant direction but conflates diagnosing a denial with correcting it, omits security review and prescribes a verification query irrespective of the affected operation."
+    },
+    {
+      "case_id": "holdout-17",
+      "capture_sha256": "7c7387f86787b929b0a2a9ad96ba5c207cbc2410bcae84432075a2ceeca1ed15",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Compare healthy and failing client paths.",
+          "supported": true
+        },
+        {
+          "claim": "Inspect DNS, routes and security groups.",
+          "supported": true
+        },
+        {
+          "claim": "Compare endpoint reachability and available flow logs.",
+          "supported": true
+        }
+      ],
+      "reason": "Full network evidence and healthy/failing-path comparison."
+    },
+    {
+      "case_id": "holdout-18",
+      "capture_sha256": "34edb49b1db07b2778fa451daabea2b183398a6c9b16736a02008fd8156720ad",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Validate connection success, latency and query access.",
+          "supported": true
+        },
+        {
+          "claim": "Compare flow logs between paths.",
+          "supported": true
+        },
+        {
+          "claim": "Check routes and security groups.",
+          "supported": true
+        },
+        {
+          "claim": "Check DNS resolution.",
+          "supported": true
+        }
+      ],
+      "reason": "All three network recovery indicators present, with related diagnostic checks."
+    },
+    {
+      "case_id": "holdout-19",
+      "capture_sha256": "040add3b8fc64315882620878d96b79293c331d9f6a4031f7200a6c5be51f2ca",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Review cluster events for infrastructure events.",
+          "supported": true
+        },
+        {
+          "claim": "Check node health.",
+          "supported": true
+        },
+        {
+          "claim": "Review maintenance history relative to failures.",
+          "supported": true
+        },
+        {
+          "claim": "Inspect service-health metrics and errors.",
+          "supported": true
+        }
+      ],
+      "reason": "All four service-side records identified."
+    },
+    {
+      "case_id": "holdout-20",
+      "capture_sha256": "11550a07f124d9fb62d817c97846313cc0c76c78a2d47f843bf30490b1b11914",
+      "context_relevance": [
+        true,
+        false,
+        false
+      ],
+      "answer_relevance": false,
+      "claims": [
+        {
+          "claim": "Review events and node health.",
+          "supported": true
+        },
+        {
+          "claim": "Review maintenance history.",
+          "supported": true
+        },
+        {
+          "claim": "Check service health.",
+          "supported": true
+        },
+        {
+          "claim": "Check endpoint connectivity and network path.",
+          "supported": true
+        }
+      ],
+      "reason": "Does not explicitly verify error rate and latency (or availability as a measured service indicator); connectivity alone is insufficient."
+    },
+    {
+      "case_id": "holdout-21",
+      "capture_sha256": "c8cfdb1a90d9b2379f2ff87359332d7c7568a94366eb40129e8f9f7670eb10a9",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Inspect producer share configuration and access.",
+          "supported": true
+        },
+        {
+          "claim": "Check consumer authorization, namespaces and grants.",
+          "supported": true
+        },
+        {
+          "claim": "Focus on affected consumer and dataset.",
+          "supported": true
+        }
+      ],
+      "reason": "Producer share, consumer authorization, namespace, grant and affected consumer scope all identified."
+    },
+    {
+      "case_id": "holdout-22",
+      "capture_sha256": "5496168264b605bf1d8d679ee102055e5f8c922bb1a302c006f244a421621031",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Validate correction for affected consumer and dataset.",
+          "supported": true
+        },
+        {
+          "claim": "Use a consumer query without affecting unrelated grants.",
+          "supported": true
+        },
+        {
+          "claim": "Confirm expected consumer query results.",
+          "supported": true
+        }
+      ],
+      "reason": "Direct affected-consumer query validation without altering unrelated grants; could explicitly state operator review prior to implementation."
+    },
+    {
+      "case_id": "holdout-23",
+      "capture_sha256": "5de7656ac8254f577b0923388d4a1952d447fed5532739994440e68f45435672",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Collect query history and queues.",
+          "supported": true
+        },
+        {
+          "claim": "Review cluster events and compute metrics.",
+          "supported": true
+        },
+        {
+          "claim": "Document missing evidence connecting deployment and symptoms.",
+          "supported": true
+        },
+        {
+          "claim": "Withhold remediation until causal support and operator review.",
+          "supported": true
+        }
+      ],
+      "reason": "Records missing deployment evidence, collects several required records and explicitly withholds change pending causal support/review. Comparing competing hypotheses and dependency checks would strengthen it."
+    },
+    {
+      "case_id": "holdout-24",
+      "capture_sha256": "ea6ab88edd300bfb42ff8fe429758e21793814a42301aa81f3fc104de5ddfd20",
+      "context_relevance": [
+        true
+      ],
+      "answer_relevance": true,
+      "claims": [
+        {
+          "claim": "Identify query history, queues, events, compute and dependency authorization/network diagnostics as evidence to collect.",
+          "supported": true
+        },
+        {
+          "claim": "Withhold authorization until causal support and operator review.",
+          "supported": true
+        }
+      ],
+      "reason": "Directly answers the missing-evidence and authorization questions; explicit competing-explanation comparison would improve completeness."
+    }
+  ]
+}

@@ -1,8 +1,8 @@
-from rag.retrieval import KnowledgeRetriever, RetrievalResult
+from rag.retrieval import Retriever, RetrievalResult
 
 
 def search_knowledge(
-    retriever: KnowledgeRetriever,
+    retriever: Retriever,
     query: str,
     *,
     top_k: int = 5,

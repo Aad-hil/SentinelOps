@@ -1,0 +1,194 @@
+[
+  {
+    "id": "holdout-01",
+    "query": "An operator sees long elapsed query times, but the work may not have begun. Which measurements separate time waiting for a slot from time spent running?",
+    "relevant_sources": [
+      "runbooks/wlm.md"
+    ],
+    "review_criteria": "queue wait, queued query count, query latency/concurrency; distinguish queue time from execution time"
+  },
+  {
+    "id": "holdout-02",
+    "query": "The team wants to raise a workload's priority to clear a growing backlog. What must be examined and prepared before an operator changes the queue?",
+    "relevant_sources": [
+      "runbooks/wlm.md"
+    ],
+    "review_criteria": "workload priorities, concurrency limits, queue metrics; reversible adjustment for review"
+  },
+  {
+    "id": "holdout-03",
+    "query": "A modified SQL statement now shows a different join pattern and consumes more CPU. What comparison would support an execution-plan regression?",
+    "relevant_sources": [
+      "runbooks/sql-plan.md"
+    ],
+    "review_criteria": "query history and SQL revisions with EXPLAIN; compare joins, scans, runtime and CPU"
+  },
+  {
+    "id": "holdout-04",
+    "query": "A slower SQL revision is suspected but not yet corrected. What reviewed change could be prepared, and what baseline evidence should be recorded to check it later?",
+    "relevant_sources": [
+      "runbooks/sql-plan.md"
+    ],
+    "review_criteria": "reviewed SQL correction or revert; runtime, scan volume and errors against prior baseline"
+  },
+  {
+    "id": "holdout-05",
+    "query": "Compute usage is persistently elevated, but one expensive statement might be misleading the team. What evidence separates broad warehouse saturation from that one statement?",
+    "relevant_sources": [
+      "runbooks/capacity.md"
+    ],
+    "review_criteria": "sustained demand, utilization, concurrency, queue depth and latency across workloads; distinguish one query"
+  },
+  {
+    "id": "holdout-06",
+    "query": "An engineer proposes changing concurrency rather than adding compute. What should happen before a change, and which two indicators would demonstrate more usable capacity?",
+    "relevant_sources": [
+      "runbooks/capacity.md"
+    ],
+    "review_criteria": "diagnosis and operator review before controlled change; headroom and query latency"
+  },
+  {
+    "id": "holdout-07",
+    "query": "A COPY incident affects only files listed in one manifest. Which records and input properties would help identify the affected scope?",
+    "relevant_sources": [
+      "runbooks/copy.md"
+    ],
+    "review_criteria": "load history, COPY errors, manifest, format and object availability; subset vs all files"
+  },
+  {
+    "id": "holdout-08",
+    "query": "A load configuration correction is ready for review, but the job still has failed files despite finishing faster. Why is declaring recovery premature?",
+    "relevant_sources": [
+      "runbooks/copy.md"
+    ],
+    "review_criteria": "failed files plus load throughput and job duration must be monitored; faster alone is insufficient"
+  },
+  {
+    "id": "holdout-09",
+    "query": "One external dataset is missing from queries, while a neighboring external table works. What metadata and storage checks should precede a correction?",
+    "relevant_sources": [
+      "runbooks/spectrum.md"
+    ],
+    "review_criteria": "external schemas, catalog, partitions, object access, compare working/failing external tables, dataset existence"
+  },
+  {
+    "id": "holdout-10",
+    "query": "The catalog entry was corrected, but responders have not executed an external table query. What evidence remains necessary before calling the correction verified?",
+    "relevant_sources": [
+      "runbooks/spectrum.md"
+    ],
+    "review_criteria": "validate via external table queries and expected dataset availability"
+  },
+  {
+    "id": "holdout-11",
+    "query": "Two similar tables exhibit different scan costs. Which physical-layout and optimizer-state indicators should be inspected before proposing a design change?",
+    "relevant_sources": [
+      "runbooks/table-design.md"
+    ],
+    "review_criteria": "uneven distribution, sort state, statistics freshness; query history and scan work against baseline; review"
+  },
+  {
+    "id": "holdout-12",
+    "query": "An unrelated maintenance job completed before the incident review. Should the responder schedule more maintenance immediately, or how should existing recovery be checked?",
+    "relevant_sources": [
+      "runbooks/table-design.md"
+    ],
+    "review_criteria": "read-only inspection of sustained recovery, compare query history and scan work against baseline, document evidence; no unreviewed maintenance"
+  },
+  {
+    "id": "holdout-13",
+    "query": "A query's duration is rising and execution history suggests intermediate results do not fit in memory. Which evidence would confirm the spill-related hypothesis?",
+    "relevant_sources": [
+      "runbooks/spill.md"
+    ],
+    "review_criteria": "plans and query history for large intermediate joins/spill; spill volume and execution duration against baseline"
+  },
+  {
+    "id": "holdout-14",
+    "query": "A workload-allocation adjustment is suggested for disk spill. What alternative change could be considered, and what must be measured before calling either change successful?",
+    "relevant_sources": [
+      "runbooks/spill.md"
+    ],
+    "review_criteria": "reviewed query simplification or allocation change; spill and runtime against baseline"
+  },
+  {
+    "id": "holdout-15",
+    "query": "Storage access succeeds for unencrypted data, but encrypted data reads are denied. Which role and key-related checks would isolate the denied permission?",
+    "relevant_sources": [
+      "runbooks/authorization.md"
+    ],
+    "review_criteria": "role association, trust configuration, S3 permissions, KMS key policy; establish denied permission"
+  },
+  {
+    "id": "holdout-16",
+    "query": "A broad permission grant is proposed because the exact denied operation is unclear. What narrower approach and subsequent verification does the runbook require?",
+    "relevant_sources": [
+      "runbooks/authorization.md"
+    ],
+    "review_criteria": "identify denied permission, minimum correction for security review, validate affected operation, no blind broadening"
+  },
+  {
+    "id": "holdout-17",
+    "query": "One client can connect to the warehouse but another resolves the hostname incorrectly. Which path evidence should be compared before changing network settings?",
+    "relevant_sources": [
+      "runbooks/network.md"
+    ],
+    "review_criteria": "endpoint reachability, client path, DNS, routes, security groups, flow logs; compare healthy/failing paths"
+  },
+  {
+    "id": "holdout-18",
+    "query": "A narrowly scoped network correction was reviewed after intermittent connectivity problems. Which checks would establish that both connectivity and warehouse access recovered?",
+    "relevant_sources": [
+      "runbooks/network.md"
+    ],
+    "review_criteria": "connection success, latency and query access"
+  },
+  {
+    "id": "holdout-19",
+    "query": "An infrastructure event coincides with failures, while a workload regression is also suspected. Which service-side records help distinguish them?",
+    "relevant_sources": [
+      "runbooks/cluster-health.md"
+    ],
+    "review_criteria": "cluster events, node health, maintenance history, service health; distinguish maintenance from workload regression"
+  },
+  {
+    "id": "holdout-20",
+    "query": "A maintenance window has ended and the warehouse is reachable, but some requests still error. Which operational indicators must be checked before declaring service recovery?",
+    "relevant_sources": [
+      "runbooks/cluster-health.md"
+    ],
+    "review_criteria": "availability, errors, latency; follow documented recovery procedures for review"
+  },
+  {
+    "id": "holdout-21",
+    "query": "Two consuming warehouses use the same producer share but only one reports a missing dataset. Which configuration and access records should be inspected?",
+    "relevant_sources": [
+      "runbooks/data-sharing.md"
+    ],
+    "review_criteria": "producer share configuration, consumer authorization, namespaces, grants and affected consumer/dataset"
+  },
+  {
+    "id": "holdout-22",
+    "query": "A grant adjustment for one consumer is proposed instead of modifying every consumer. How do we verify that the scoped share change is effective without affecting other grants?",
+    "relevant_sources": [
+      "runbooks/data-sharing.md"
+    ],
+    "review_criteria": "scoped authorization correction for review; validate an affected consumer query without changing unrelated grants"
+  },
+  {
+    "id": "holdout-23",
+    "query": "An alert follows a deployment in time, but no evidence connects it to the symptoms. What should the investigation record before recommending remediation?",
+    "relevant_sources": [
+      "runbooks/unknown.md"
+    ],
+    "review_criteria": "collect query history, queues, cluster events, compute/dependency diagnostics; compare explanations and record missing evidence; timing alone not proof; withhold until causal support/review"
+  },
+  {
+    "id": "holdout-24",
+    "query": "Two plausible failure modes remain after initial checks. What should the responder communicate about missing evidence and authorization to act?",
+    "relevant_sources": [
+      "runbooks/unknown.md"
+    ],
+    "review_criteria": "compare competing explanations, record missing evidence, withhold remediation pending causal support and operator review"
+  }
+]

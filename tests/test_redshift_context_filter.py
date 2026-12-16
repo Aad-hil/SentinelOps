@@ -155,3 +155,36 @@ def test_holdout_rejects_changed_generation_config():
         pass
     else:
         raise AssertionError("Modified holdout model accepted")
+
+def test_evidence_first_selects_exact_text_excludes_gold():
+    from evaluation.redshift_rag import extractive_row_answer
+    row, args = _validation_fixture()
+    row["contexts"][0]["text"] = "# Title\n\nFirst check. Second check.\n\nSynthetic SentinelOps training runbook; advisory only, not an AWS production procedure."
+    def ask(system, payload, *, max_tokens):
+        import json
+        data = json.loads(payload)
+        assert "gold.md" not in payload and "Incomplete" not in payload
+        assert [e["text"] for e in data["evidence"]] == ["First check.", "Second check."]
+        return '{"selected_ids":["E2","E1"]}'
+    extractive_row_answer(row, args, ask)
+    assert row["answer"] == "- Second check. [actual.md]\n- First check. [actual.md]"
+    assert row["evidence_first"]["status"] == "extractive"
+    assert row["evidence_first"]["calls"] == 1
+    assert "answer_relevance" not in row["scores"]
+
+
+def test_evidence_first_rejects_invented_or_duplicate_evidence_ids():
+    from evaluation.redshift_rag import extractive_row_answer, parse_selection
+    row, args = _validation_fixture()
+    extractive_row_answer(row, args, lambda *a, **k: '{"selected_ids":["E99"]}')
+    assert row["answer"] == "Incomplete [actual.md]"
+    assert row["evidence_first"]["status"] == "fallback_original"
+    assert parse_selection('{"selected_ids":["E1","E1"]}', [{"id":"E1"}]) is None
+
+
+def test_evidence_first_empty_selection_is_visible():
+    from evaluation.redshift_rag import extractive_row_answer
+    row, args = _validation_fixture()
+    extractive_row_answer(row, args, lambda *a, **k: '{"selected_ids":[]}')
+    assert row["evidence_first"]["status"] == "abstained"
+    assert row["generation"]["citations"] == []

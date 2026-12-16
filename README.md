@@ -286,3 +286,20 @@ python -m evaluation.redshift_rag --dataset holdout --baseline --context-margin 
 
 Replay uses --dataset holdout --review with the corresponding reviewed capture.
 The development default and original captures are unaffected.
+
+### Development experiment: evidence-first extractive answer
+
+Use an LLM to select exact sentence IDs from retrieved runbooks, followed by
+deterministic cited assembly (no free-text synthesis). This preserves selected
+wording and avoids paraphrased inventions, but selecting incomplete or irrelevant
+sentences can still fail relevance and safety review. Invalid JSON or unknown IDs
+retain the original paired answer, with an explicit fallback status. Empty valid
+selection abstains. No gold labels enter inference. This intentionally runs only
+on the development capture; the first holdout is frozen and must not be retuned.
+
+~~~powershell
+python -m evaluation.redshift_rag --evidence-first --regenerate-from evaluation_reports/redshift_rag_rescue_v3_capture.json --model qwen2.5:3b --prompt-version evidence-v3 --capture evaluation_reports/redshift_rag_evidence_first_capture.json --export evaluation_reports/redshift_rag_evidence_first_results.json
+~~~
+
+The result requires a new semantic review. Do not treat verbatim source text or
+a successful selection as proof that the answer is complete or appropriate.

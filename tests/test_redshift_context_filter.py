@@ -1,6 +1,6 @@
 """Offline checks for context selection and dual-gate calibration."""
 from evaluation.redshift_context_filter import evaluate_policy, select_best, select_indices
-from evaluation.redshift_rag import capture_scores, retrieval_diagnostics
+from evaluation.redshift_rag import capture_scores, retrieval_diagnostics, generate_row_answer, generation_request
 
 
 def test_rank_and_margin_selection():
@@ -49,3 +49,22 @@ def test_context_budget_diagnostics():
     assert result["returned_labeled_precision_micro"] == 1.
     assert result["average_returned_contexts"] == 1.
     assert result["context_reduction"] == .8
+
+
+def test_replay_generation_preserves_context_and_excludes_gold():
+    import json
+    from types import SimpleNamespace
+    row = {"case_id": "x", "query": "question", "expected": ["gold.md"],
+           "contexts": [{"source": "actual.md", "chunk_id": "1", "text": "context"}],
+           "answer": "old answer", "scores": {"answer_faithfulness": 1}}
+    before = json.dumps(row["contexts"])
+    def fake_ask(system, payload, *, max_tokens):
+        assert "gold.md" not in payload
+        assert "old answer" not in payload
+        assert "most specific" in system
+        return "Supported advice [actual.md]; invalid [invented.md]."
+    generate_row_answer(row, SimpleNamespace(prompt_version="evidence-v2", model="test"), fake_ask)
+    assert json.dumps(row["contexts"]) == before
+    assert "answer_faithfulness" not in row["scores"]
+    assert row["generation"]["invalid_citations"] == ["invented.md"]
+    assert row["generation"]["citations"] == ["actual.md", "invented.md"]

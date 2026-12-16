@@ -222,3 +222,18 @@ python -m evaluation.redshift_rag --score-capture --capture evaluation_reports/r
 
 Review an already captured answer set with the matching `--capture` and
 `--review` files. The current semantic audit hashes and thresholds are unchanged.
+
+### Evidence-grounded generation comparison
+
+The evidence-v2 prompt asks for concise, question-specific checks, exact source
+citations and advisory-only recovery language. The old prompt remains available
+with `--prompt-version legacy`. To isolate prompt quality from retrieval, reuse
+the original filtered capture without invoking the embedding or reranking models:
+
+~~~powershell
+python -m evaluation.redshift_rag --regenerate-from evaluation_reports/redshift_rag_filtered_capture.json --model qwen2.5:3b --prompt-version evidence-v2 --capture evaluation_reports/redshift_rag_prompt_v2_capture.json --export evaluation_reports/redshift_rag_prompt_v2_results.json
+~~~
+
+This generates fresh answers and review hashes. It does not carry forward old
+semantic verdicts. Citation metadata tracks references to sources not in the
+retained context; citation presence alone does not prove faithfulness.

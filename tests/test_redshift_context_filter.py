@@ -133,3 +133,25 @@ def test_validation_pass_and_malformed_output():
     assert row["validation"]["status"] == "validator_error" and row["validation"]["calls"] == 1
     assert parse_validation('{"verdict":"pass","issues":["problem"]}') is None
     assert parse_validation('{"verdict":"revise","issues":[]}') is None
+
+def test_holdout_dataset_is_distinct_and_balanced():
+    from evaluation.redshift_rag import load_dataset
+    dev, holdout = load_dataset("development"), load_dataset("holdout")
+    assert len(holdout) == len(dev) == 24
+    assert not ({r["id"] for r in dev} & {r["id"] for r in holdout})
+    assert all(r["review_criteria"] for r in holdout)
+
+
+def test_holdout_rejects_changed_generation_config():
+    from evaluation.redshift_rag import HOLDOUT_CONFIG, HOLDOUT_POLICY, verify_holdout_capture
+    row = {"dataset": "holdout", "answer": "test", "context_filter": {"policy": HOLDOUT_POLICY, "model": HOLDOUT_CONFIG["reranker_model"]},
+           "retrieval_config": {k: HOLDOUT_CONFIG[k] for k in ("embedding_model", "reranker_model")},
+           "generation": {**HOLDOUT_CONFIG, "provider": "ollama"}}
+    verify_holdout_capture([row])
+    row["generation"]["model"] = "other"
+    try:
+        verify_holdout_capture([row])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Modified holdout model accepted")

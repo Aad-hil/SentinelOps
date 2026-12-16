@@ -17,6 +17,12 @@ from statistics import mean
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "evaluation_reports" / "redshift_rag_results.json"
 GOLD = ROOT / "evaluation" / "redshift_retrieval_cases.json"
+HOLDOUT = ROOT / "evaluation" / "redshift_retrieval_holdout_cases.json"
+HOLDOUT_POLICY = {"order": "cross", "max_contexts": 5, "margin": 2.0, "rescue_margin": 5.0}
+HOLDOUT_CONFIG = {"embedding_model": "sentence-transformers/all-mpnet-base-v2",
+                  "reranker_model": "cross-encoder/ms-marco-MiniLM-L12-v2",
+                  "model": "qwen2.5:3b", "prompt_version": "evidence-v3",
+                  "max_tokens": 180, "context_window": 3072}
 TARGETS = {"precision_at_3": .85 / 3, "precision_at_5": .85 / 5,
            "recall_at_5": .90, "mrr_at_5": .85, "ndcg_at_5": .85}
 FILTER_TARGETS = {"retained_source_recall": .90, "nonempty_context": 1.0}
@@ -122,6 +128,37 @@ def apply_reviews(rows, path):
     return review["reviewer"]
 
 
+def load_dataset(dataset):
+    dev = json.loads(GOLD.read_text(encoding="utf-8"))
+    if dataset == "development":
+        return dev
+    if dataset != "holdout":
+        raise ValueError("Unknown dataset")
+    holdout = json.loads(HOLDOUT.read_text(encoding="utf-8"))
+    normalize = lambda q: " ".join(q.casefold().split())
+    if (len(holdout) != 24 or len({r["id"] for r in holdout}) != len(holdout)
+            or len({normalize(r["query"]) for r in holdout}) != len(holdout)
+            or {r["id"] for r in holdout} & {r["id"] for r in dev}
+            or {normalize(r["query"]) for r in holdout} & {normalize(r["query"]) for r in dev}
+            or any(len(r["relevant_sources"]) != 1 or not r["review_criteria"].strip() for r in holdout)):
+        raise ValueError("Holdout must contain 24 unique, nonoverlapping, reviewed-criteria cases")
+    from collections import Counter
+    if Counter(r["relevant_sources"][0] for r in holdout) != Counter(r["relevant_sources"][0] for r in dev):
+        raise ValueError("Holdout source balance must match development")
+    return holdout
+
+
+def verify_holdout_capture(rows):
+    for row in rows:
+        g = row.get("generation", {})
+        if (row.get("dataset") != "holdout" or row.get("context_filter", {}).get("policy") != HOLDOUT_POLICY
+                or row.get("retrieval_config") != {k: HOLDOUT_CONFIG[k] for k in ("embedding_model", "reranker_model")}
+                or row.get("context_filter", {}).get("model") != HOLDOUT_CONFIG["reranker_model"]
+                or "validation" in row or g.get("provider") != "ollama" or not row.get("answer")
+                or any(g.get(k) != HOLDOUT_CONFIG[k] for k in ("model", "prompt_version", "max_tokens", "context_window"))):
+            raise ValueError("Holdout capture does not match the frozen configuration")
+
+
 def save_report(rows, args, reviewer=None):
     filtered = ["retrieved_sources" in r for r in rows]
     if any(filtered) and not all(filtered):
@@ -131,14 +168,17 @@ def save_report(rows, args, reviewer=None):
     for k, target in targets.items():
         value = mean(r["scores"][k] for r in rows)
         metrics[k] = {"score": value, "target": target, "passed": value >= target, "cases": len(rows)}
-    report = {"schema_version": 1, "status": "complete", "scope": (
-        "Development Redshift source retrieval; one primary relevant source per question"
+    dataset = getattr(args, "dataset", "development")
+    report = {"schema_version": 1, "status": "complete", "dataset": dataset, "scope": (
+        ("Held-out Redshift questions, assistant-authored; same corpus; one primary relevant source per question"
+         if dataset == "holdout" else "Development Redshift source retrieval; one primary relevant source per question")
         + ("; original top-five retrieval metrics, separate retained-source recall after filtering" if all(filtered) else "")
         + (f"; semantic triad reviewer-labeled by {reviewer}" if reviewer else "")
     ), "generated_at": datetime.now(timezone.utc).isoformat(), "metrics": metrics,
         "passed": all(m["passed"] for m in metrics.values()), "cases": rows,
         "retrieval_diagnostics": retrieval_diagnostics(rows),
-        "not_evaluated": ["Independent holdout", "Live Redshift", *([] if reviewer else ["Semantic RAG triad (review pending)"])]}
+        "not_evaluated": ["Independent reviewer-authored holdout" if dataset == "holdout" else "Independent holdout",
+                          "Live Redshift", *([] if reviewer else ["Semantic RAG triad (review pending)"])]}
     if any("validation" in r for r in rows):
         from collections import Counter
         traces = [r["validation"] for r in rows if "validation" in r]
@@ -346,6 +386,7 @@ def write_capture(rows, args, *, with_answers=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dataset", choices=("development", "holdout"), default="development")
     parser.add_argument("--embedding-model", default="sentence-transformers/all-mpnet-base-v2")
     parser.add_argument("--reranker-model", default="cross-encoder/ms-marco-MiniLM-L12-v2")
     ranking = parser.add_mutually_exclusive_group()
@@ -364,6 +405,25 @@ def main():
     parser.add_argument("--export", type=Path, default=REPORT)
     args = parser.parse_args()
     replay = bool(args.review or args.score_capture)
+    if args.dataset == "holdout":
+        if args.regenerate_from or args.validate_from:
+            parser.error("The frozen holdout does not support regeneration or self-validation")
+        if not replay:
+            if (not args.generate_answers or not args.baseline or args.context_margin != 2.0
+                    or args.context_rescue_margin != 5.0
+                    or any(getattr(args, k) != HOLDOUT_CONFIG[k] for k in
+                           ("embedding_model", "reranker_model", "model", "prompt_version"))
+                    or int(os.getenv("SENTINELOPS_LLM_MAX_TOKENS", "900")) != 180
+                    or int(os.getenv("SENTINELOPS_LLM_CONTEXT", "1536")) != 3072):
+                parser.error("Holdout requires frozen 3B/evidence-v3, baseline + margins 2 and 5, max tokens 180, context 3072; see README")
+        if args.capture is None:
+            args.capture = ROOT / "evaluation_reports" / "redshift_rag_holdout_capture.json"
+        if args.export == REPORT:
+            args.export = ROOT / "evaluation_reports" / "redshift_rag_holdout_results.json"
+        if not replay and args.capture.exists():
+            parser.error("Holdout capture already exists; preserve the first result and use --review or --score-capture")
+        if args.capture.resolve() == args.export.resolve():
+            parser.error("Capture and report must have distinct paths")
     regenerate = args.regenerate_from is not None
     validate = args.validate_from is not None
     if validate and (regenerate or replay or args.generate_answers or args.baseline or args.rerank
@@ -397,9 +457,11 @@ def main():
         if (not args.baseline or args.context_margin is None
                 or not math.isfinite(args.context_rescue_margin) or args.context_rescue_margin < args.context_margin):
             parser.error("--context-rescue-margin requires adaptive filtering and a finite gap >= --context-margin")
-    gold = json.loads(GOLD.read_text(encoding="utf-8"))
+    gold = load_dataset(args.dataset)
     if replay:
         rows = load_capture(args.capture, gold)
+        if args.dataset == "holdout":
+            verify_holdout_capture(rows)
         return save_report(rows, args, apply_reviews(rows, args.review) if args.review else None)
     if validate:
         rows = load_capture(args.validate_from, gold)
@@ -479,11 +541,16 @@ def main():
             row["retrieved_sources"] = original
             row["context_filter"] = {"model": args.reranker_model, "policy": policy,
                                      "original_cross_scores": selected_scores}
+        if args.dataset == "holdout":
+            row["dataset"] = "holdout"
+            row["retrieval_config"] = {"embedding_model": args.embedding_model, "reranker_model": args.reranker_model}
         row["scores"] = capture_scores(row)
         if args.generate_answers:
             generate_row_answer(row, args, ask)
         rows.append(row)
         print("Captured", case["id"], f"({len(contexts)} contexts)")
+    if args.dataset == "holdout":
+        verify_holdout_capture(rows)
     write_capture(rows, args, with_answers=args.generate_answers)
     client.close()
     return save_report(rows, args)

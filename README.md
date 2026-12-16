@@ -266,3 +266,23 @@ required even for answers the model accepts.
 ~~~powershell
 python -m evaluation.redshift_rag --validate-from evaluation_reports/redshift_rag_rescue_v3_capture.json --model qwen2.5:3b --prompt-version evidence-v3 --capture evaluation_reports/redshift_rag_validated_3b_capture.json --export evaluation_reports/redshift_rag_validated_3b_results.json
 ~~~
+
+### Frozen held-out Redshift question benchmark
+
+24 new questions (two per runbook) in redshift_retrieval_holdout_cases.json,
+with primary source and predeclared answer evidence criteria. Assistant-authored,
+not an independently authored dataset; same synthetic corpus as development.
+Do not tune the frozen configuration on this split or call this live validation.
+Review criteria are reference-only and never enter inference. All existing
+thresholds remain unchanged. Keep the first capture and conduct a fresh semantic
+review before declaring pass/fail for the full suite.
+
+~~~powershell
+$env:SENTINELOPS_LLM_MAX_TOKENS="180"
+$env:SENTINELOPS_LLM_CONTEXT="3072"
+$env:SENTINELOPS_LLM_TIMEOUT="300"
+python -m evaluation.redshift_rag --dataset holdout --baseline --context-margin 2 --context-rescue-margin 5 --generate-answers --model qwen2.5:3b --prompt-version evidence-v3
+~~~
+
+Replay uses --dataset holdout --review with the corresponding reviewed capture.
+The development default and original captures are unaffected.

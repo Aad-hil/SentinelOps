@@ -188,3 +188,51 @@ def test_evidence_first_empty_selection_is_visible():
     extractive_row_answer(row, args, lambda *a, **k: '{"selected_ids":[]}')
     assert row["evidence_first"]["status"] == "abstained"
     assert row["generation"]["citations"] == []
+
+def test_runbook_first_selects_complete_document_without_gold():
+    from evaluation.redshift_rag import runbook_first_row_answer
+    row, args = _validation_fixture()
+    row["contexts"].append({"source": "second.md", "chunk_id": "2", "text": "# Title\n\nFull first sentence. Full second sentence."})
+    def ask(system, payload, *, max_tokens):
+        import json
+        data = json.loads(payload)
+        assert "gold.md" not in payload and "Incomplete" not in payload
+        if "runbooks" in data:
+            return '{"selected_ids":["R2"]}'
+        assert data["contexts"] == [row["contexts"][1]]
+        return "Focused answer [second.md]"
+    runbook_first_row_answer(row, args, ask)
+    assert row["answer"] == "Focused answer [second.md]"
+    assert row["runbook_first"]["selected_sources"] == ["second.md"]
+    assert row["runbook_first"]["status"] == "synthesized"
+    assert row["runbook_first"]["calls"] == 2
+    assert "answer_relevance" not in row["scores"]
+
+
+def test_runbook_first_single_context_skips_selection():
+    from evaluation.redshift_rag import runbook_first_row_answer
+    row, args = _validation_fixture()
+    runbook_first_row_answer(row, args, lambda *a, **k: "Answer [actual.md]")
+    assert row["runbook_first"]["calls"] == 1
+    assert row["runbook_first"]["status"] == "synthesized"
+
+
+def test_runbook_first_rejects_citation_to_unselected_source():
+    from evaluation.redshift_rag import runbook_first_row_answer
+    row, args = _validation_fixture()
+    row["contexts"].append({"source": "second.md", "chunk_id": "2", "text": "Another source."})
+    replies = iter(['{"selected_ids":["R2"]}', "Unsupported [actual.md]"])
+    runbook_first_row_answer(row, args, lambda *a, **k: next(replies))
+    assert row["answer"] == "Incomplete [actual.md]"
+    assert row["runbook_first"]["status"] == "fallback_original"
+    assert row["runbook_first"]["candidate_citations"]["invalid_citations"] == ["actual.md"]
+
+
+def test_runbook_first_invalid_selection_keeps_original():
+    from evaluation.redshift_rag import runbook_first_row_answer
+    row, args = _validation_fixture()
+    row["contexts"].append({"source": "second.md", "chunk_id": "2", "text": "Another source."})
+    runbook_first_row_answer(row, args, lambda *a, **k: '{"selected_ids":["R99"]}')
+    assert row["answer"] == "Incomplete [actual.md]"
+    assert row["runbook_first"]["status"] == "fallback_original"
+    assert row["runbook_first"]["calls"] == 1

@@ -303,3 +303,18 @@ python -m evaluation.redshift_rag --evidence-first --regenerate-from evaluation_
 
 The result requires a new semantic review. Do not treat verbatim source text or
 a successful selection as proof that the answer is complete or appropriate.
+
+### Final development experiment: runbook-first synthesis
+
+Select up to three complete runbooks from the original retained contexts, or
+skip selection when only one is retained. Then generate a focused answer with
+the full selected text, not a sentence subset or document dump. Invalid selection,
+missing synthesis or citations outside selected sources retain the paired original
+answer with an explicit fallback. Empty valid selection abstains. No reference
+labels enter prompts. Report selection recall, calls and timing separately;
+the original retention metrics are unchanged. This is a development-only
+experiment and requires fresh semantic review.
+
+~~~powershell
+python -m evaluation.redshift_rag --runbook-first --regenerate-from evaluation_reports/redshift_rag_rescue_v3_capture.json --model qwen2.5:3b --prompt-version evidence-v3 --capture evaluation_reports/redshift_rag_runbook_first_capture.json --export evaluation_reports/redshift_rag_runbook_first_results.json
+~~~

@@ -14,11 +14,13 @@ import os
 from pathlib import Path
 from statistics import mean
 
+from rag.context_policy import REDSHIFT_POLICY, unique_source_candidates
+
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "evaluation_reports" / "redshift_rag_results.json"
 GOLD = ROOT / "evaluation" / "redshift_retrieval_cases.json"
 HOLDOUT = ROOT / "evaluation" / "redshift_retrieval_holdout_cases.json"
-HOLDOUT_POLICY = {"order": "cross", "max_contexts": 5, "margin": 2.0, "rescue_margin": 5.0}
+HOLDOUT_POLICY = dict(REDSHIFT_POLICY)
 HOLDOUT_CONFIG = {"embedding_model": "sentence-transformers/all-mpnet-base-v2",
                   "reranker_model": "cross-encoder/ms-marco-MiniLM-L12-v2",
                   "model": "qwen2.5:3b", "prompt_version": "evidence-v3",
@@ -716,15 +718,12 @@ def main():
         if not args.baseline and reranker is not None and hits:
             values = reranker.predict([(query, h.content) for h in hits])
             hits = [h for _, h in sorted(zip(values, hits), key=lambda pair: float(pair[0]), reverse=True)]
-        unique = {}
-        for hit in hits:
-            unique.setdefault(hit.source, hit)
         contexts = [{"source": h.source, "chunk_id": h.chunk_id, "text": h.content}
-                    for h in list(unique.values())[:5]]
+                    for h in unique_source_candidates(hits)]
         original = [c["source"] for c in contexts]
         selected_scores = None
         if args.context_margin is not None:
-            from evaluation.redshift_context_filter import select_indices
+            from rag.context_policy import select_indices
             if len(contexts) != 5:
                 raise ValueError("Context filtering expects five unique baseline candidates")
             raw = reranker.predict([(query, c["text"]) for c in contexts])

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 # Load local .env before importing checkpoint and RAG modules.
@@ -67,6 +68,7 @@ _GRAPH = build_investigation_graph(
 )
 _KNOWLEDGE_RETRIEVER: Any | None = None
 _RETRIEVER_INITIALIZED = False
+_RETRIEVER_LOCK = Lock()
 
 
 class InvestigationRequest(BaseModel):
@@ -83,19 +85,20 @@ def _get_knowledge_retriever() -> Any | None:
     global _KNOWLEDGE_RETRIEVER, _RETRIEVER_INITIALIZED
     if os.getenv("SENTINELOPS_RAG_ENABLED", "false").strip().lower() != "true":
         return None
-    if not _RETRIEVER_INITIALIZED:
-        try:
-            _KNOWLEDGE_RETRIEVER = create_knowledge_retriever_from_env()
-        except Exception as exc:
-            raise HTTPException(
-                status_code=503,
-                detail=(
-                    "RAG is enabled but its embedding/vector-store dependencies "
-                    f"could not be initialized: {exc}"
-                ),
-            ) from exc
-        _RETRIEVER_INITIALIZED = True
-    return _KNOWLEDGE_RETRIEVER
+    with _RETRIEVER_LOCK:
+        if not _RETRIEVER_INITIALIZED:
+            try:
+                _KNOWLEDGE_RETRIEVER = create_knowledge_retriever_from_env()
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=503,
+                    detail=(
+                        "RAG is enabled but its embedding/vector-store dependencies "
+                        f"could not be initialized: {exc}"
+                    ),
+                ) from exc
+            _RETRIEVER_INITIALIZED = True
+        return _KNOWLEDGE_RETRIEVER
 
 
 def _jsonable(value: Any) -> Any:

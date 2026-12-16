@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 from rag.embeddings import (
     BedrockEmbeddingProvider,
@@ -24,6 +24,10 @@ class RetrievalResult:
     chunk_id: str
     score: float
     metadata: dict[str, Any]
+
+
+class Retriever(Protocol):
+    def retrieve(self, query: str, *, top_k: int = 5) -> list[RetrievalResult]: ...
 
 
 class KnowledgeRetriever:
@@ -71,8 +75,14 @@ class KnowledgeRetriever:
         return results
 
 
-def create_knowledge_retriever_from_env() -> KnowledgeRetriever:
+def create_knowledge_retriever_from_env() -> Retriever:
     """Create a retriever whose embedding dimensions match its Qdrant collection."""
+    policy = os.getenv("SENTINELOPS_RAG_POLICY", "dense").strip().lower()
+    if policy == "redshift-adaptive-v1":
+        from rag.redshift_runtime import create_adaptive_redshift_retriever
+        return create_adaptive_redshift_retriever()
+    if policy != "dense":
+        raise ValueError("SENTINELOPS_RAG_POLICY must be 'dense' or 'redshift-adaptive-v1'")
     provider = create_embedding_provider_from_env()
     provider_name = os.getenv("SENTINELOPS_EMBEDDING_PROVIDER", "local").strip().lower()
     collection_name = os.getenv("QDRANT_COLLECTION") or default_collection_for_embedding(

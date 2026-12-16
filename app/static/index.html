@@ -199,6 +199,11 @@ function toggleFlowPlay(){
   },850);
 }
 
+function ragProvenance(e){
+  const p=e.retrieval_provenance;
+  if(!p)return e.evidence_type==="knowledge_reference"?'<div class="time">Keyword reference · no vector retrieval</div>':"";
+  return '<div class="time"><b>'+esc(p.policy)+'</b> · retained '+esc(p.retained_count)+' / '+esc(p.candidate_count)+' runbooks</div><div class="time">Dense rank '+esc(p.dense_rank)+' · retained rank '+esc(p.retained_rank)+' · reranker score '+esc(Number(p.rerank_score).toFixed(2))+' (not probability)</div><div class="time">'+esc(p.embedding_model)+' · '+esc(p.embedding_dimensions)+' dimensions · '+esc(p.reranker_model)+'</div>';
+}
 function render(data){
   renderExecutionGraph(data);
   $("result").hidden=false;$("incident-id").textContent=data.incident_id;$("status").textContent=label(data.status).toUpperCase();$("approval-card").hidden=!(data.status==="awaiting_human_approval"&&data.approval_required);
@@ -227,7 +232,7 @@ function render(data){
     const causalRows=causal.map(x=>'<div class="ops-evidence-row">'+esc(x.role)+' · '+esc(x.source)+' · '+pct(x.strength)+'%</div>').join("");
     return '<details class="hypothesis"><summary><div class="hyp-head"><span class="hyp-id">'+esc(h.hypothesis_id)+'</span><div><div class="hyp-statement">'+esc(h.display_name)+'</div><div class="timeline-meta">'+esc(h.statement)+'</div><div class="hyp-status">'+esc(h.status)+'</div><div class="hyp-bar"><span style="width:'+pct(h.confidence)+'%"></span></div></div><span class="hyp-score">'+pct(h.confidence)+'%</span></div></summary><div class="hyp-details"><details class="ops-detail-group"><summary>Supporting evidence ('+support.length+')</summary><div class="ops-evidence-list">'+(supportRows||'No linked evidence')+'</div></details><details class="ops-detail-group"><summary>Causal relationships ('+causal.length+')</summary><div class="ops-evidence-list">'+(causalRows||'No linked relationships')+'</div></details></div></details>';
   }).join("")+'</div>':"<span class='muted'>No hypotheses exceeded the 75% evidence match threshold.</span>";
-  $("evidence").innerHTML=data.evidence.length?data.evidence.map(e=>'<div class="evidence-item"><div class="evidence-top"><span class="type">'+esc(e.evidence_type)+'</span><span class="source">'+esc(e.source)+'</span></div><div class="observation">'+esc(e.observation)+'</div>'+(e.timestamp?'<div class="time">'+esc(e.timestamp)+'</div>':"")+'</div>').join(""):"<span class='muted'>No evidence.</span>";
+  $("evidence").innerHTML=data.evidence.length?data.evidence.map(e=>'<div class="evidence-item"><div class="evidence-top"><span class="type">'+esc(e.evidence_type)+'</span><span class="source">'+esc(e.source)+'</span></div><div class="observation">'+esc(e.observation)+'</div>'+(e.timestamp?'<div class="time">'+esc(e.timestamp)+'</div>':"")+ragProvenance(e)+'</div>').join(""):"<span class='muted'>No evidence.</span>";
 }
 async function submitApproval(approved){
   const reviewer=$("reviewer").value.trim();
@@ -444,7 +449,7 @@ function opsFilterEvidence(){
   const q=($("ops-evidence-query")?.value||"").toLowerCase(),type=$("ops-evidence-type")?.value||"";
   const filtered=(opsLastResult.evidence||[]).filter(e=>(!type||e.evidence_type===type)&&(!q||[e.source,e.observation,e.agent,e.evidence_type].join(" ").toLowerCase().includes(q)));
   $("ops-evidence-count").textContent=filtered.length+" / "+opsLastResult.evidence.length+" items";
-  $("evidence").innerHTML=filtered.length?filtered.map(e=>'<div class="evidence-item"><div class="evidence-top"><span class="type">'+esc(e.evidence_type)+'</span><span class="source">'+esc(e.source)+'</span></div><div class="observation">'+esc(e.observation)+'</div><div class="time">'+esc(e.timestamp||"No timestamp")+'</div></div>').join(""):'<div class="ops-empty">No matching evidence.</div>';
+  $("evidence").innerHTML=filtered.length?filtered.map(e=>'<div class="evidence-item"><div class="evidence-top"><span class="type">'+esc(e.evidence_type)+'</span><span class="source">'+esc(e.source)+'</span></div><div class="observation">'+esc(e.observation)+'</div><div class="time">'+esc(e.timestamp||"No timestamp")+'</div>'+ragProvenance(e)+'</div>').join(""):'<div class="ops-empty">No matching evidence.</div>';
 }
 
 async function opsRenderApprovals(){

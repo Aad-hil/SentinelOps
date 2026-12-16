@@ -200,8 +200,40 @@ $env:SENTINELOPS_RAG_ENABLED="true"
 python -m uvicorn app.api:app --reload
 ~~~
 
-This requires a running Qdrant service. The runtime has baseline dense retrieval;
-the evaluation's optional reranker is not silently enabled in production.
+This legacy dense mode requires a running Qdrant service. Set
+`SENTINELOPS_RAG_POLICY=dense` explicitly if switching back from adaptive mode.
+
+### Opt-in adaptive Redshift dashboard retrieval
+
+The selected development policy is available to the Knowledge Agent, including
+streaming investigations. It builds a fresh in-memory Qdrant index from the
+bundled synthetic Redshift runbooks with MPNet (768 dimensions, chunk size 900,
+overlap 0), retrieves 20 candidates, keeps five unique dense-ranked sources,
+then applies the MiniLM-L12 cross-encoder gap of 2 and dual-ranking rescue gap
+of 5. It ignores the legacy external Qdrant and embedding settings for this
+mode. No AWS credentials or Qdrant server are needed for retrieval; first use
+downloads model weights, and restart rebuilds the index.
+
+~~~powershell
+$env:SENTINELOPS_RAG_ENABLED="true"
+$env:SENTINELOPS_RAG_POLICY="redshift-adaptive-v1"
+$env:SENTINELOPS_CHECKPOINT_BACKEND="memory"
+python -m uvicorn app.api:app
+~~~
+
+Use memory only for a disposable demo (saved investigations disappear on restart);
+keep PostgreSQL for persistence. Open http://127.0.0.1:8000 and investigate a
+fresh incident. Evidence Explorer shows the retained count, dense and retained
+ranks, raw reranker scores and model details; saved old results are not
+retroactively re-retrieved. Initialization failure is surfaced, not silently
+replaced by keyword matches. RAG-disabled mode continues using keyword references.
+
+Same retrieval policy does not mean the graph's incident-specific LLM output has
+the standalone QA benchmark's semantic scores. The QA prompt/model are not
+forced onto the supervisor, critic, or recovery agents. Answer relevance failed
+on development (87.50%) and assistant-authored held-out questions (75.00%).
+These are synthetic runbooks and synthetic telemetry, not live Redshift;
+human approval and the existing safety gate remain mandatory.
 
 ### Context budget diagnostics
 

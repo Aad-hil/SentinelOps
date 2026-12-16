@@ -22,6 +22,7 @@ class EvidenceResponse(BaseModel):
     timestamp: datetime | None = None
     relevance: float
     agent: str
+    retrieval_provenance: dict[str, object] | None = None
 
 
 class HypothesisResponse(BaseModel):

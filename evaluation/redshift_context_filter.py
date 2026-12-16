@@ -13,6 +13,7 @@ from pathlib import Path
 from statistics import mean
 
 from evaluation.redshift_rag import ROOT, apply_reviews, digest
+from rag.context_policy import select_indices
 
 
 CONTEXT_TARGET = .80
@@ -29,40 +30,6 @@ def policies():
         result.append({"order": "cross", "max_contexts": 5, "margin": margin})
     return result
 
-
-def select_indices(cross_scores, policy):
-    """Choose context indices from scores and original ranks only."""
-    if not cross_scores or not all(math.isfinite(float(s)) for s in cross_scores):
-        raise ValueError("Expected finite reranker scores for each candidate")
-    dense = list(range(len(cross_scores)))
-    cross = sorted(dense, key=lambda i: (-float(cross_scores[i]), i))
-    positions = {idx: rank for rank, idx in enumerate(cross, 1)}
-    if policy["order"] == "dense":
-        ranked = dense
-    elif policy["order"] == "cross":
-        ranked = cross
-    elif policy["order"] == "rrf":
-        ranked = sorted(dense, key=lambda i: (-(1 / (60 + i + 1) + 1 / (60 + positions[i])), i))
-    else:
-        raise ValueError("Unknown context policy")
-    margin = policy["margin"]
-    if margin is not None:
-        if margin < 0 or policy["order"] != "cross":
-            raise ValueError("Margin requires nonnegative cross-score gap")
-        best = float(cross_scores[cross[0]])
-        ranked = [i for i in ranked if best - float(cross_scores[i]) <= margin]
-    # Optional development experiment: rescue only candidates supported by both rankings.
-    rescue = policy.get("rescue_margin")
-    if rescue is not None:
-        if margin is None or not math.isfinite(rescue) or rescue < margin:
-            raise ValueError("Rescue requires a finite gap at least as large as the cross margin")
-        agreed = {i for i in cross[:2] if i in dense[:2]
-                  and best - float(cross_scores[i]) <= rescue}
-        ranked = [i for i in cross if i in ranked or i in agreed]
-    k = policy["max_contexts"]
-    if type(k) is not int or not 1 <= k <= 5:
-        raise ValueError("max_contexts must be between 1 and 5")
-    return ranked[:k]
 
 
 def evaluate_policy(rows, ratings, scores, policy):

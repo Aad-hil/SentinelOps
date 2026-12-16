@@ -45,6 +45,7 @@ def run_knowledge_agent(
                 observation=result.content,
                 relevance=max(0.0, min(1.0, result.score)),
                 agent="knowledge",
+                retrieval_provenance=result.metadata.get("retrieval_provenance"),
             ))
         knowledge_confidence = 0.7 if results else 0.3
     else:
@@ -75,6 +76,13 @@ def run_knowledge_agent(
     )
     if historical:
         summary += ". Historical incidents: " + "; ".join(historical_context)
+
+    if results_provenance := next((item.retrieval_provenance for item in items
+                                  if item.retrieval_provenance), None):
+        summary += (f". Adaptive RAG retained {results_provenance['retained_count']} of "
+                    f"{results_provenance['candidate_count']} candidate runbooks.")
+    elif retriever is None:
+        summary += ". Keyword references only; no vector retrieval."
 
     finding = AgentFinding(
         agent="knowledge",

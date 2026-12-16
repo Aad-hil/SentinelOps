@@ -252,3 +252,17 @@ python -m evaluation.redshift_rag --baseline --context-margin 2 --context-rescue
 ~~~
 
 The new capture needs its own semantic review; prior review hashes cannot be reused.
+
+### Optional bounded answer self-validation
+
+Reuse the original 3B draft capture and exact contexts; check every draft with
+the same model, revise once only if needed, and recheck the revision. Keep
+unresolved or malformed cases visible with the original draft; do not treat
+the self-check as a safety gate or independent evaluator. Record the original
+draft, checks, candidate, status, call count and check/correction duration.
+No reference labels enter the inference prompts. A separate semantic review is
+required even for answers the model accepts.
+
+~~~powershell
+python -m evaluation.redshift_rag --validate-from evaluation_reports/redshift_rag_rescue_v3_capture.json --model qwen2.5:3b --prompt-version evidence-v3 --capture evaluation_reports/redshift_rag_validated_3b_capture.json --export evaluation_reports/redshift_rag_validated_3b_results.json
+~~~

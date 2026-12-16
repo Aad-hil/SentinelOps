@@ -87,3 +87,49 @@ def test_v3_generation_normalizes_only_actual_chunk_ids():
     generate_row_answer(row, SimpleNamespace(prompt_version="evidence-v3", model="test"), ask)
     assert row["generation"]["citations"] == ["actual.md", "actual.md::chunk-99", "invented.md"]
     assert row["generation"]["invalid_citations"] == ["actual.md::chunk-99", "invented.md"]
+
+def _validation_fixture():
+    from types import SimpleNamespace
+    return {"case_id": "x", "query": "question", "expected": ["gold.md"],
+            "contexts": [{"source": "actual.md", "chunk_id": "actual.md::chunk-0", "text": "context"}],
+            "answer": "Incomplete [actual.md]", "scores": {"answer_relevance": 1},
+            "generation": {"model": "test", "prompt_version": "evidence-v3", "provider": "ollama"}}, SimpleNamespace(model="test", prompt_version="evidence-v3")
+
+
+def test_validation_corrects_once_without_gold_and_resets_scores():
+    from evaluation.redshift_rag import validate_row_answer, digest
+    row, args = _validation_fixture()
+    old_hash = digest(row)
+    replies = iter(['{"verdict":"revise","issues":["Missing measure"]}', "Measure [actual.md]",
+                    '{"verdict":"pass","issues":[]}'])
+    def ask(system, payload, *, max_tokens):
+        assert "gold.md" not in payload
+        return next(replies)
+    validate_row_answer(row, args, ask)
+    assert row["answer"] == "Measure [actual.md]"
+    assert row["validation"]["draft_sha256"] == old_hash
+    assert row["validation"]["status"] == "corrected" and row["validation"]["calls"] == 3
+    assert "answer_relevance" not in row["scores"]
+
+
+def test_validation_keeps_draft_on_bad_recheck():
+    from evaluation.redshift_rag import validate_row_answer
+    row, args = _validation_fixture()
+    replies = iter(['{"verdict":"revise","issues":["Missing measure"]}', "Measure [invented.md]",
+                    '{"verdict":"pass","issues":[]}'])
+    validate_row_answer(row, args, lambda *a, **k: next(replies))
+    assert row["answer"] == "Incomplete [actual.md]"
+    assert row["validation"]["status"] == "unresolved"
+    assert row["validation"]["calls"] == 3
+
+
+def test_validation_pass_and_malformed_output():
+    from evaluation.redshift_rag import validate_row_answer, parse_validation
+    row, args = _validation_fixture()
+    validate_row_answer(row, args, lambda *a, **k: '{"verdict":"pass","issues":[]}')
+    assert row["validation"]["status"] == "unchanged" and row["validation"]["calls"] == 1
+    row, args = _validation_fixture()
+    validate_row_answer(row, args, lambda *a, **k: None)
+    assert row["validation"]["status"] == "validator_error" and row["validation"]["calls"] == 1
+    assert parse_validation('{"verdict":"pass","issues":["problem"]}') is None
+    assert parse_validation('{"verdict":"revise","issues":[]}') is None
